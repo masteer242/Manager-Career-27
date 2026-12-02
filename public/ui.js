@@ -38,7 +38,8 @@ function startScreen(){
   '<div class="mut sm">BADGE COLOUR</div><div class="row wrap" style="margin:4px 0 12px">'+hues.map(function(hh){return '<button data-a="chue" data-v="'+hh+'" title="colour" style="width:28px;height:28px;border-radius:50%;border:2px solid '+(cu.hue===hh?'#fff':'transparent')+';background:hsl('+hh+',62%,42%);cursor:pointer"></button>';}).join('')+'</div>'+
   '<div class="mut sm">STARTING DIVISION</div><select data-c="clg" style="width:100%;margin:4px 0 4px">'+leagues.map(function(x){return '<option value="'+x.id+'"'+(x.id===cu.lg?' selected':'')+'>'+esc(x.n)+' ('+esc(x.c)+')</option>';}).join('')+'</select>'+path+
   '<div class="mut sm" style="margin-top:10px">YOU TAKE THE PLACE OF</div><select data-c="cslot" style="width:100%;margin:4px 0">'+l.names.map(function(n,i){return '<option value="'+i+'"'+(i===+cu.slot?' selected':'')+'>'+esc(n)+' ('+stars(clamp(Math.round(approxRep(l,i)/20),1,5)).replace(/<[^>]*>/g,'')+')</option>';}).join('')+'</select><div class="sm mut">That club is replaced by yours: a brand-new squad, your name and colours. The weakest slot is the classic "build from nothing" start.</div>'+
-  '<div class="mut sm" style="margin-top:10px">FOUNDING FUNDS</div>'+seg('fund',cu.fund,[['low','Shoestring'],['std','Standard'],['rich','Rich backer']]).replace(/data-a="set"/g,'data-a="cset"').replace('data-k="fund"','data-k="fund"');
+  '<div class="mut sm" style="margin-top:10px">FOUNDING FUNDS</div>'+seg('fund',cu.fund,[['low','Shoestring'],['std','Standard'],['rich','Deep Pockets']]).replace(/data-a="set"/g,'data-a="cset"')+
+  (cu.fund==='rich'?'<div class="mut sm" style="margin-top:6px">Start with 4× the standard transfer budget (at least £10m) and at least £25k/week spare for wages.</div>':'');
  }
  function onlinePanel(){
   if(!MP.code){
@@ -361,7 +362,12 @@ function afterWeek(){
 }
 function checkEnd(){
  if(G.over){overModal();return;}
- if(G.seasonSummary&&!G.seasonSummary.shown){G.seasonSummary.shown=1;var s=G.seasonSummary;openModal('<h2>Season '+seasonLabel(s.y)+' complete</h2><div class="card"><div class="kv"><span>Champions</span><b>'+esc(s.champ)+'</b><span>Your finish</span><b>'+s.pos+'</b><span>Board confidence</span><b>'+Math.round(G.board.conf)+'%</b></div>'+s.ev.notes.map(function(n){return '<div class="sm">'+esc(n)+'</div>';}).join('')+'</div><div class="mut sm">Players have aged, contracts rolled over, new youth have arrived and the summer window is open.</div><button class="btn p" data-a="close">On to '+seasonLabel(G.year)+'</button>');}
+ var s=G.seasonSummary;
+ if(!s||s.shown)return;
+ s.shown=1;
+ var progress=(s.potential||[]).slice().sort(function(a,b){return b.gain-a.gain||a.nm.localeCompare(b.nm);});
+ var development=progress.length?'<div class="card"><h3>Potential gains</h3><table><tr><th>Player</th><th>Gain</th><th>New POT</th></tr>'+progress.map(function(p){return '<tr><td>'+esc(p.nm)+'</td><td class="a">+'+p.gain+'</td><td>'+p.pot+'</td></tr>';}).join('')+'</table></div>':'';
+ openModal('<h2>Season '+seasonLabel(s.y)+' complete</h2><div class="card"><div class="kv"><span>Champions</span><b>'+esc(s.champ)+'</b><span>Your finish</span><b>'+s.pos+'</b><span>Board confidence</span><b>'+Math.round(G.board.conf)+'%</b></div>'+s.ev.notes.map(function(n){return '<div class="sm">'+esc(n)+'</div>';}).join('')+'</div>'+development+'<div class="mut sm">Players have aged, contracts rolled over, new youth have arrived and the summer window is open.</div><button class="btn p" data-a="close">On to '+seasonLabel(G.year)+'</button>');
 }
 function overModal(){
  var offs=jobOffers();

@@ -302,7 +302,7 @@ function applyMatch(res,comp,o){
    var p=G.players[id];if(!p)return;var mn=res.mins[id]||0;var isStart=start.indexOf(id)>=0;
    p.s.m++;p.mn=(p.mn||0)+mn;
    p.fit=clamp(p.fit-(isStart?(10+ (p.age>=31?5:0)+(100-(p.fit))*0.05):(mn>5?4:1)),12,100);
-   var r=res.rat[id];p.rh=(p.rh||[]);p.rh.push(r);if(p.rh.length>5)p.rh.shift();
+   var r=res.rat[id];trackSeasonPerformance(p,r,mn);p.rh=(p.rh||[]);p.rh.push(r);if(p.rh.length>5)p.rh.shift();
    var avg=p.rh.reduce(function(a,b){return a+b;},0)/p.rh.length;
    p.form=clamp((avg-6.5)*3.4,-9,9);
    p.chem=Math.min(100,(p.chem||50)+(isStart?2.0:1.0));
@@ -498,6 +498,23 @@ function weeklyUser(){
  if(G.cool>0)G.cool--;
  scoutTick();
 }
+var SEASON_ATTACK_BONUS={ST:0.24,LW:0.15,RW:0.15,CAM:0.10,CM:0.05};
+function trackSeasonPerformance(p,rating,minutes){
+ if(minutes<20||!Number.isFinite(rating))return;
+ var expected=6.3+(p.ovr-68)*0.012+(SEASON_ATTACK_BONUS[p.pos]||0);
+ var perf=p.seasonPerf||(p.seasonPerf={mins:0,surplus:0});
+ perf.mins+=minutes;perf.surplus+=(rating-expected)*minutes;
+}
+function improveSeasonPotential(p){
+ var perf=p.seasonPerf;
+ if(!perf||perf.mins<900||p.age>=30||p.pot>=99)return 0;
+ var above=perf.surplus/perf.mins;
+ var gain=above>=0.62?3:above>=0.42?2:above>=0.22?1:0;
+ gain=Math.min(gain,p.age<=24?3:p.age<=27?2:1);
+ var before=potOf(p);
+ p.pot=Math.min(99,p.pot+gain);
+ return potOf(p)-before;
+}
 function annualGrowth(p,cl){
  var dev=p.dev,age=p.age,gap=p.pot-p.ovr,g;
  if(age<=21)g=gap*0.30*dev;else if(age<=24)g=gap*0.2*dev;else if(age<=27)g=gap*0.1*dev-0.1;
@@ -519,7 +536,5 @@ function growMonth(p){
  var g=annualGrowth(p,cl)/11.5+gauss()*0.12;
  if(p.age<=22&&R()<0.012)g+=ri(1,3);
  p.ovr=clamp(p.ovr+g,25,p.age<=23?Math.max(p.pot,p.ovr):Math.max(p.pot,p.ovr)+1);
- if(p.age<=24&&p.ovr>p.pot-0.4&&R()<0.15)p.pot=Math.min(99,p.pot+R()*1.2);
- if(p.age<=23&&R()<0.04)p.pot=clamp(p.pot+gauss()*2.2,p.ovr,99);
  if(p.ovr>p.pot)p.pot=p.ovr;
 }

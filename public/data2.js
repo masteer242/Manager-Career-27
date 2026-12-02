@@ -94,5 +94,15 @@ var FA_STARS=[];
  });
  function NEWP_NAME(nm,key){return nm==='Savio'?'Savinho':nm;}
  /* players added without a move (kept at their listed club if they exist already) are covered by moves above */
- Object.keys(T).forEach(function(c){STARS[c]=T[c].join(';');});
+ var youthOvr={
+  'Archie Gray':80,'Lucas Bergvall':79,'Mateus Fernandes':79,
+  'Myles Lewis-Skelly':79,'Adam Wharton':82,'Yan Diomande':81,
+  'Nathaniel Brown':80,'Antonio Nusa':78,'Ibrahim Maza':78,'Can Uzun':78
+ };
+ Object.keys(T).forEach(function(c){STARS[c]=T[c].map(function(row){
+  var fields=row.split(','),rating=youthOvr[fields[0]];
+  if(!rating||rating<=+fields[3])return row;
+  fields[3]=rating;fields[4]=Math.max(+fields[4],rating);
+  return fields.join(',');
+ }).join(';');});
 })();

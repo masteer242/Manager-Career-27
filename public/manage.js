@@ -565,7 +565,7 @@ function endSeason(){
  var gb=all.filter(function(p){return p.age<=21;}).sort(function(a,b){return (b.s.g+b.s.as*0.5+b.ovr*0.2)-(a.s.g+a.s.as*0.5+a.ovr*0.2);})[0];
  if(best)addNews('season','Player of the Year: '+best.nm+' ('+C(best.club).nm+')',best.id);
  if(gb)addNews('season','Golden Boy: '+gb.nm+' ('+C(gb.club).nm+')',gb.id);
- var summary={y:G.year,ev:ev,champ:C(G.lastRank[c.lg][0]).nm,tm:c.nm,pos:ev.fin};
+ var summary={y:G.year,ev:ev,champ:C(G.lastRank[c.lg][0]).nm,tm:c.nm,pos:ev.fin,potential:[]};
  /* promotions / relegations */
  var moves=[];
  Object.keys(G.leagues).forEach(function(lid){
@@ -582,6 +582,9 @@ function endSeason(){
  /* ageing + contracts + stats */
  Object.keys(G.players).forEach(function(id){
   var p=G.players[id];
+  var gain=p.club?improveSeasonPotential(p):0;
+  if(gain&&p.club===G.user)summary.potential.push({nm:p.nm,gain:gain,pot:potOf(p)});
+  delete p.seasonPerf;
   p.age++;p.s={a:0,g:0,as:0,r:0,m:0};p.mn=0;p.yc=0;p.rh=[];p.form=0;p.fit=100;p.listed=0;p.lastDec=-9;
   var cl=p.club?G.clubs[p.club]:null;
   if(p.age>=31&&p.age<=36){p.ovr=Math.max(25,p.ovr-0.4);}
@@ -676,7 +679,14 @@ function applyCustom(cu){
  c.sq.forEach(function(pid){delete G.players[pid];});c.sq=[];
  c.nm=cu.name;c.raw='~custom~'+id;c.custom=1;c.cr='hsl('+(cu.hue||210)+',62%,42%)';
  genSquad(c,LG[cu.lg]);initFinance(c);
- var f=cu.fund==='rich'?2.6:cu.fund==='low'?0.55:1;c.tb=Math.max(0.3,c.tb*f);c.wb=Math.max(c.wb,sumWage(c)*1.2);
+ var wages=sumWage(c);
+ if(cu.fund==='rich'){
+  c.tb=Math.max(10,c.tb*4);
+  c.wb=Math.max(c.wb,wages+Math.max(25,wages*0.6));
+ }else{
+  c.tb=Math.max(0.3,c.tb*(cu.fund==='low'?0.55:1));
+  c.wb=Math.max(c.wb,wages*1.2);
+ }
  return c;
 }
 function newGame(set,clubId,customs,mp){
