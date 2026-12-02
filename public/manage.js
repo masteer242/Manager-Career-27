@@ -24,7 +24,7 @@ function moveTo(p,to,fee,wage,years,notify){
  var from=p.club?C(p.club):null;
  if(from){removeFrom(from,p);from.tb+=fee*0.88;}
  else{var i=G.fa.indexOf(p.id);if(i>=0)G.fa.splice(i,1);}
- to.tb-=fee;to.sq.push(p.id);p.club=to.id;p.wage=wage;p.con=years;p.loan=null;p.un=0;
+ to.tb-=fee;to.sq.push(p.id);p.club=to.id;p.wage=wage;p.con=years;p.loan=null;p.listed=0;p.un=0;
  p.chem=clamp(34+(p.nat&&LG[to.lg]&&p.nat===LG[to.lg].c?9:0)+ri(0,8),20,70);p.mor=78;p.pp=0.4;p.s={a:0,g:0,as:0,r:0,m:0};p.rh=[];p.form=0;
  p.val=calcVal(p);
  var wasUser=from&&from.id===G.user,toUser=to.id===G.user;
@@ -38,7 +38,7 @@ function moveTo(p,to,fee,wage,years,notify){
 function releaseP(p){
  var c=p.club?C(p.club):null;if(c)removeFrom(c,p);
  if(MP.on&&G.mp&&c&&c.id===G.user&&!MP.applying)(G.mp.outTr=G.mp.outTr||[]).push({p:p.id,nm:p.nm,from:c.id,to:null,fee:0});
- p.club=null;p.loan=null;G.fa.push(p.id);p.wage=Math.max(1,p.wage);
+ p.club=null;p.loan=null;p.listed=0;G.fa.push(p.id);p.wage=Math.max(1,p.wage);
 }
 function sqSize(c){return c.sq.length;}
 
@@ -129,24 +129,51 @@ function renew(pid,wage,years){
 function releaseUser(pid){var p=P(pid);releaseP(p);}
 
 /* ---------- AI market ---------- */
+function bidExpiry(m){
+ var p=P(m.data.pid);
+ if(!p||p.club!==G.user||p.loan||U().sq.indexOf(p.id)<0)return 'Player no longer available.';
+ if(!windowOpen()||m.y!==G.year||(m.w<=5)!==(G.week<=5))return 'Transfer window closed.';
+ return '';
+}
+function expireBids(){
+ G.inbox.forEach(function(m){
+  if(m.type!=='bid'||m.done)return;
+  var reason=bidExpiry(m);
+  if(reason){m.done=true;m.choice=reason;}
+ });
+}
 function incomingBids(){
  if(!windowOpen())return;
- var c=U(),sq=squad(c).filter(function(p){return !p.loan;});
+ expireBids();
+ var c=U(),sq=squad(c).filter(function(p){return !p.loan&&p.fl.indexOf('L')<0&&p.fl.indexOf('R')<0;});
+ var buyers=Object.keys(G.clubs).map(C).filter(function(b){return b.id!==c.id&&!(MP.on&&MP.isFriendClub(b.id));});
+ var payroll={};
+ sq.sort(function(a,b){return (b.listed||0)-(a.listed||0);});
  sq.forEach(function(p){
-  var chance=0.018+(p.listed?0.18:0)+(p.ovr>=74?0.02:0);
-  if(G.set.real==='arcade')chance*=0.7;
-  if(p.fl.indexOf('L')>=0||p.fl.indexOf('R')>=0)chance=0;
-  if(G.inbox.some(function(m){return m.type==='bid'&&!m.done&&m.data.pid===p.id;}))return;
+  var active=G.inbox.filter(function(m){return m.type==='bid'&&!m.done&&m.data.pid===p.id;});
+  if(active.length>=(p.listed?2:1))return;
+  var chance=p.listed?(active.length?0.4:0.7):(0.018+(p.ovr>=74?0.02:0))*(G.set.real==='arcade'?0.7:1);
   if(R()>chance)return;
-  var cands=Object.keys(G.clubs).map(function(id){return G.clubs[id];}).filter(function(x){return x.id!==c.id&&x.tb>=p.val*0.7&&x.rep>=c.rep-18&&x.rep<=demandRep(p)+22&&interest(p,x,{role:'key',wage:calcWage(p,x.lg)*1.05}).ok;});
+  var demand=demandRep(p),cands=[];
+  buyers.forEach(function(b){
+   if(b.tb<p.val*(p.listed?0.65:0.7)||active.some(function(m){return m.data.buyer===b.id;}))return;
+   if(!p.listed&&(b.rep<c.rep-18||b.rep>demand+22))return;
+   if(p.listed&&b.sq.length>=36)return;
+   var wage=p.listed?wageDemand(p,b)*(demand>=72&&!b.cl&&!b.clLast?1.36:1):calcWage(p,b.lg)*1.05;
+   if(p.listed){
+    if(payroll[b.id]==null)payroll[b.id]=sumWage(b);
+    if(payroll[b.id]+wage>b.wb*1.05)return;
+   }
+   if(interest(p,b,{role:'key',wage:wage}).ok)cands.push({club:b,wage:wage});
+  });
   if(!cands.length)return;
-  var b=pick(cands),fee=Math.min(b.tb,p.val*(0.85+R()*0.55)*(p.listed?0.95:1));
-  addMsg('bid','Offer for '+p.nm,b.nm+' have bid '+fmtM(fee)+' for '+p.nm+' ('+ovr(p)+' OVR, age '+p.age+').',{pid:p.id,buyer:b.id,fee:fee});
+  var bid=pick(cands),b=bid.club,fee=Math.min(b.tb,p.val*(p.listed?0.78+R()*0.37:0.85+R()*0.55));
+  addMsg('bid','Offer for '+p.nm,b.nm+' have bid '+fmtM(fee)+' for '+p.nm+' ('+ovr(p)+' OVR, age '+p.age+').',{pid:p.id,buyer:b.id,fee:fee,wage:p.listed?bid.wage:null});
   addNews('transfer',b.nm+' bid '+fmtM(fee)+' for '+c.nm+' '+p.pos+' '+p.nm,p.id);
  });
 }
 function aiTransfers(){
- if(G.week===6||G.week===28){finishWindow();}
+ if(G.week===6||G.week===28){expireBids();finishWindow();}
  if(!windowOpen())return;
  incomingBids();
  if(MP.on&&G.mp)return seeded('aix',aiTransfers2);
@@ -411,11 +438,13 @@ function resolve(mid,idx){
 }
 function bidAction(mid,act){
  var m=G.inbox.filter(function(x){return x.id===mid;})[0];if(!m||m.done)return {ok:false};
+ var reason=bidExpiry(m);
+ if(reason){m.done=true;m.choice=reason;return {ok:false,msg:reason};}
  var p=P(m.data.pid),b=C(m.data.buyer);
  if(act==='accept'){
-  if(p.club!==G.user){m.done=true;return {ok:false,msg:'Player no longer at club.'};}
-  if(b.tb<m.data.fee){m.done=true;return {ok:false,msg:'The buyer cannot afford it anymore.'};}
-  m.done=true;m.choice='accepted';moveTo(p,b,m.data.fee,calcWage(p,b.lg),ri(3,5),true);U().tb+=0;
+  var wage=m.data.wage||calcWage(p,b.lg);
+  if(b.tb<m.data.fee||(m.data.wage&&(b.sq.length>=36||sumWage(b)+wage>b.wb*1.05))){m.done=true;m.choice='Buyer no longer has room in its budget or squad.';return {ok:false,msg:m.choice};}
+  m.done=true;m.choice='accepted';moveTo(p,b,m.data.fee,wage,ri(3,5),true);expireBids();
   return {ok:true,msg:p.nm+' sold to '+b.nm+' for '+fmtM(m.data.fee)+'.'};
  }
  if(act==='counter'){
@@ -585,7 +614,7 @@ function endSeason(){
   var gain=p.club?improveSeasonPotential(p):0;
   if(gain&&p.club===G.user)summary.potential.push({nm:p.nm,gain:gain,pot:potOf(p)});
   delete p.seasonPerf;
-  p.age++;p.s={a:0,g:0,as:0,r:0,m:0};p.mn=0;p.yc=0;p.rh=[];p.form=0;p.fit=100;p.listed=0;p.lastDec=-9;
+  p.age++;p.s={a:0,g:0,as:0,r:0,m:0};p.mn=0;p.yc=0;p.rh=[];p.form=0;p.fit=100;p.lastDec=-9;
   var cl=p.club?G.clubs[p.club]:null;
   if(p.age>=31&&p.age<=36){p.ovr=Math.max(25,p.ovr-0.4);}
   if(p.club)p.con--;

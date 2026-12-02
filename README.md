@@ -17,6 +17,8 @@ Players under 30 can earn up to three potential points at season rollover. The g
 
 When creating a club, Deep Pockets gives four times the standard starting transfer budget (minimum £10m) and adds at least £25k per week of wage room above the starting payroll.
 
+Transfer-listed players get priority from AI buyers during open windows and can receive up to two competing offers at a time. Listings carry over between seasons, but offers expire when the window ends.
+
 ## Files
 data.js / data2.js  leagues, clubs, players (data2.js = summer 2026 updates)  |  core.js helpers
 sim.js match + season engine  |  manage.js transfers, finance, new game  |  ui.js screens
