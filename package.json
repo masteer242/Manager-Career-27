@@ -1,0 +1,7 @@
+{
+  "name": "career-mode-27",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Career Mode 27 - football manager career simulator with online rooms",
+  "dependencies": { "@netlify/blobs": "^8.1.0" }
+}
