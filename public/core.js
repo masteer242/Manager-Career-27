@@ -97,6 +97,7 @@ function genSquad(c,l){
   var n=Math.max(0,need[pos]-(have[pos]||0));
   for(var i=0;i<n;i++){
    var o=genPlayerAt(base,pos,{starter:!have[pos]&&i<(pos==='CB'||pos==='CM'?2:1),pool:l.pool,lg:l.id});
+   if(real.length>10)o.ovr=Math.min(o.ovr,Math.round(base-3));   /* gap-fillers at real-squad clubs never outshine the real players */
    var a=o.age;o.pot=Math.max(o.ovr,Math.round(o.ovr+(a<=23?Math.abs(gauss())*6+2:a<=26?Math.abs(gauss())*2:0)));
    o.club=c.id;var p=mkP(o);c.sq.push(p.id);
   }

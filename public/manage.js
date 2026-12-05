@@ -24,7 +24,7 @@ function moveTo(p,to,fee,wage,years,notify){
  var from=p.club?C(p.club):null;
  if(from){removeFrom(from,p);from.tb+=fee*0.88;}
  else{var i=G.fa.indexOf(p.id);if(i>=0)G.fa.splice(i,1);}
- to.tb-=fee;to.sq.push(p.id);p.club=to.id;p.wage=wage;p.con=years;p.loan=null;p.un=0;
+ to.tb-=fee;to.sq.push(p.id);p.club=to.id;p.wage=wage;p.con=years;p.loan=null;p.un=0;p.listed=0;
  p.chem=clamp(34+(p.nat&&LG[to.lg]&&p.nat===LG[to.lg].c?9:0)+ri(0,8),20,70);p.mor=78;p.pp=0.4;p.s={a:0,g:0,as:0,r:0,m:0};p.rh=[];p.form=0;
  p.val=calcVal(p);
  var wasUser=from&&from.id===G.user,toUser=to.id===G.user;
@@ -108,6 +108,18 @@ function sendToAcademy(pid){var c=U(),p=P(pid);if(p.age>20||c.sq.indexOf(pid)<0)
 function sellTo(pid,buyerId,fee){
  var p=P(pid),b=C(buyerId);
  moveTo(p,b,fee,calcWage(p,b.lg),ri(3,5));
+}
+/* new season: keep the manager's own formation, mentality, auto/manual choice, XI and bench; only fill gaps */
+function keepLineup(){
+ var L=G.lineup,c=U();if(!L||!c)return;
+ if(L.auto||!L.xi){L.xi=autoXI(c,L.fm);L.bench=[];return;}
+ var ok=function(id){var p=id&&G.players[id];return p&&p.club===c.id&&!p.loan&&c.sq.indexOf(id)>=0;};
+ var used={},xi=L.xi.map(function(id){if(ok(id)&&!used[id]){used[id]=1;return id;}return null;});
+ if(xi.some(function(id){return !id;})){
+  var auto=autoXI(c,L.fm),pool=auto.filter(function(id){return id&&!used[id];});
+  xi=xi.map(function(id,i){if(id)return id;var a=auto[i];if(a&&!used[a]){used[a]=1;return a;}var n=pool.filter(function(q){return !used[q];})[0];if(n){used[n]=1;return n;}return null;});
+ }
+ L.xi=xi;L.bench=(L.bench||[]).filter(function(id){return ok(id)&&!used[id];});
 }
 function listForSale(pid,on){var p=P(pid);p.listed=on?1:0;}
 function loanOut(pid,destId){
@@ -582,7 +594,7 @@ function endSeason(){
  /* ageing + contracts + stats */
  Object.keys(G.players).forEach(function(id){
   var p=G.players[id];
-  p.age++;p.s={a:0,g:0,as:0,r:0,m:0};p.mn=0;p.yc=0;p.rh=[];p.form=0;p.fit=100;p.listed=0;p.lastDec=-9;
+  p.age++;p.s={a:0,g:0,as:0,r:0,m:0};p.mn=0;p.yc=0;p.rh=[];p.form=0;p.fit=100;p.lastDec=-9;
   var cl=p.club?G.clubs[p.club]:null;
   if(p.age>=31&&p.age<=36){p.ovr=Math.max(25,p.ovr-0.4);}
   if(p.club)p.con--;
@@ -630,7 +642,7 @@ function endSeason(){
  /* AI formation drift */
  setupSeason();setObjectives();
  G.scoutPool=null;genScoutPool();
- G.lineup.xi=autoXI(U(),U().fm);G.lineup.bench=[];G.lineup.auto=true;
+ keepLineup();
  /* sack check */
  var sack=G.set.sack,thr=sack==='harsh'?35:sack==='normal'?14:-1;
  if(sack!=='off'&&G.board.conf<thr){sackManager('The board decided to part ways after a disappointing season ('+summary.pos+'th in the '+LG[ev.n?U().lg:U().lg].n+').');}
