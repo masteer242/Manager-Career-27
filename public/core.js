@@ -164,9 +164,30 @@ function autoBench(c,xi,n){
  return b;
 }
 var SW={GK:{d:1},CB:{d:1},LB:{d:.7,m:.1,a:.2},RB:{d:.7,m:.1,a:.2},CDM:{d:.45,m:.55},CM:{d:.2,m:.7,a:.1},CAM:{m:.35,a:.65},LW:{a:.8,m:.2},RW:{a:.8,m:.2},ST:{a:1}};
-function teamRatings(effs,slots){
+/* player roles: shift the slot's att/mid/def weights and goal/assist odds */
+var ROLES={
+ GK:{gk:['Goalkeeper',{}],sw:['Sweeper keeper',{d:-.1,m:.1,aw:2}]},
+ CB:{cb:['Centre-back',{}],bp:['Ball-playing CB',{d:-.15,m:.15,aw:1.8}],st:['Stopper',{d:.1,gw:1.2}]},
+ LB:{fb:['Full-back',{}],wb:['Wing-back',{d:-.25,a:.25,aw:1.6,gw:1.6}],ib:['Inverted full-back',{d:-.1,m:.25,a:-.1}],df:['Defensive full-back',{d:.2,a:-.15,aw:.6}]},
+ CDM:{hold:['Holding midfielder',{}],dlp:['Deep playmaker',{d:-.15,m:.2,aw:2}],anc:['Anchor',{d:.25,m:-.2,aw:.6}],b2b:['Ball-winning mid',{d:.1,a:.1,gw:1.5}]},
+ CM:{cm:['Central midfielder',{}],b2b:['Box-to-box',{d:.1,a:.15,gw:1.6,aw:1.1}],pm:['Playmaker',{m:.2,d:-.1,aw:1.9}],dm:['Defensive mid',{d:.25,a:-.1,aw:.7}],am:['Advanced playmaker',{a:.2,d:-.2,gw:1.5,aw:1.5}]},
+ CAM:{cam:['Attacking mid',{}],pm:['Playmaker',{m:.2,a:-.1,aw:1.7}],sh:['Shadow striker',{a:.25,m:-.2,gw:1.7,aw:.8}],hw:['Half-winger',{a:.1,gw:1.2}]},
+ LW:{w:['Winger',{}],if:['Inside forward',{a:.15,m:-.1,gw:1.7,aw:.8}],pw:['Playmaker winger',{a:-.3,m:.3,gw:.7,aw:1.8}],wm:['Wide midfielder',{a:-.3,m:.3,d:.1,gw:.6,aw:1.1}],tw:['Traditional winger',{a:.05,gw:.8,aw:1.7}]},
+ ST:{af:['Advanced forward',{}],po:['Poacher',{a:.05,m:-.1,gw:1.4,aw:.5}],tm:['Target man',{m:.1,gw:.95,aw:1.3}],f9:['False 9',{a:-.2,m:.3,gw:.8,aw:1.8}],dlf:['Deep-lying forward',{a:-.1,m:.2,gw:.85,aw:1.5}],pf:['Pressing forward',{a:-.05,d:.1,gw:1.1}]}
+};
+ROLES.RB=ROLES.LB;ROLES.RW=ROLES.LW;
+function roleDef(pos,key){var t=ROLES[pos];if(!t)return null;if(key&&t[key])return t[key];return t[Object.keys(t)[0]];}
+function roleKeys(pos){return Object.keys(ROLES[pos]||{});}
+function roleName(pos,key){var r=roleDef(pos,key);return r?r[0]:'';}
+function roleMod(pos,key){var r=roleDef(pos,key);return r?r[1]:{};}
+function slotW(pos,key){
+ var b=SW[pos],o=roleMod(pos,key),w={};
+ ['a','m','d'].forEach(function(k){var v=(b[k]||0)+(o[k]||0);if(v>0.001)w[k]=v;});
+ return w;
+}
+function teamRatings(effs,slots,roles){
  var a=0,aw=0,m=0,mw=0,d=0,dw=0;
- for(var i=0;i<11;i++){var w=SW[slots[i]],e=effs[i];if(e==null)continue;if(w.a){a+=w.a*e;aw+=w.a;}if(w.m){m+=w.m*e;mw+=w.m;}if(w.d){d+=w.d*e;dw+=w.d;}}
+ for(var i=0;i<11;i++){var w=slotW(slots[i],roles&&roles[i]),e=effs[i];if(e==null)continue;if(w.a){a+=w.a*e;aw+=w.a;}if(w.m){m+=w.m*e;mw+=w.m;}if(w.d){d+=w.d*e;dw+=w.d;}}
  return {att:aw?a/aw:30,mid:mw?m/mw:30,def:dw?d/dw:30};
 }
 function clubStrength(c){

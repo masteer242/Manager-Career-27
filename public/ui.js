@@ -169,14 +169,17 @@ SCR.tactics=function(){
  var slots=FORM[fm],h='<h2>Tactics &amp; lineup</h2><div class="row wrap" style="margin-bottom:10px"><select data-c="fm">'+Object.keys(FORM).map(function(f){return '<option '+(f===fm?'selected':'')+'>'+f+'</option>';}).join('')+'</select>'+seg2('ment',L.ment||'bal',[['def','Defensive'],['bal','Balanced'],['att','Attacking']])+'<button class="btn '+(L.auto?'p':'')+'" data-a="auto">'+(L.auto?'Auto-pick ON':'Auto-pick XI')+'</button></div>';
  var pits='',idx=0;
  rows.forEach(function(n,r){for(var k=0;k<n;k++){var i=idx++,y=92-r*(80/(rows.length-1)),x=(k+1)/(n+1)*100,p=xi[i]?P(xi[i]):null,e=p?Math.round(eff(p,slots[i],c)):0;
-  pits+='<div class="slot '+(UI.selSlot===i?'sel':'')+'" style="left:'+x+'%;top:'+y+'%" data-a="slot" data-i="'+i+'"><div class="dot" style="'+(p&&pen(p.pos,slots[i])>5?'border-color:var(--warn)':'')+'">'+(p?Math.round(p.ovr):'?')+'</div><div class="nm">'+(p?esc(p.nm.split(' ').slice(-1)[0]):'empty')+'</div><div class="nm mut">'+slots[i]+(p?' · eff '+e:'')+'</div></div>';}});
- var tr=teamR(c,{xi:xi,fm:fm,ment:L.ment||'bal'});
+  pits+='<div class="slot '+(UI.selSlot===i?'sel':'')+'" style="left:'+x+'%;top:'+y+'%" data-a="slot" data-i="'+i+'"><div class="dot" style="'+(p&&pen(p.pos,slots[i])>5?'border-color:var(--warn)':'')+'">'+(p?Math.round(p.ovr):'?')+'</div><div class="nm">'+(p?esc(p.nm.split(' ').slice(-1)[0]):'empty')+'</div><div class="nm mut">'+(L.roles&&L.roles[i]?roleName(slots[i],L.roles[i]):slots[i])+(p?' · eff '+e:'')+'</div></div>';}});
+ var tr=teamR(c,{xi:xi,fm:fm,ment:L.ment||'bal',roles:L.roles});
  h+='<div class="pitch">'+pits+'</div><div class="row wrap"><span class="pill">ATT '+Math.round(tr.att)+'</span><span class="pill">MID '+Math.round(tr.mid)+'</span><span class="pill">DEF '+Math.round(tr.def)+'</span><span class="pill">Team spirit '+Math.round(c.tc)+'</span><span class="mut sm">'+(UI.selSlot!=null?'Select a player below for the '+slots[UI.selSlot]+' slot':'Click a slot, then a player')+'</span></div>';
+ if(UI.selSlot!=null){var sp=slots[UI.selSlot],cr=(L.roles||[])[UI.selSlot]||roleKeys(sp)[0];
+  h+='<div class="card" style="padding:10px;margin-top:10px"><b>Role for the '+sp+' slot</b><div class="row wrap" style="margin-top:6px">'+roleKeys(sp).map(function(k){return '<button class="btn '+(cr===k?'p':'')+'" data-a="role" data-k="'+k+'">'+roleName(sp,k)+'</button>';}).join('')+'</div><div class="mut sm" style="margin-top:6px">'+roleHint(roleMod(sp,cr))+'</div></div>';}
  var inx={};xi.forEach(function(i){if(i)inx[i]=1;});var sl=UI.selSlot!=null?slots[UI.selSlot]:null;
  var pool=squad(c).sort(function(a,b){return sl?eff(b,sl,c)-eff(a,sl,c):b.ovr-a.ovr;});
  h+='<div class="card" style="padding:6px;margin-top:10px"><table><tr><th>Pos</th><th>Name</th><th>OVR</th>'+(sl?'<th>As '+sl+'</th>':'')+'<th>Fit</th><th>Form</th><th>Chem</th><th></th></tr>'+pool.map(function(p){var ok=avail(p);return '<tr class="'+(ok?'cl':'')+'" '+(ok?'data-a="assign" data-id="'+p.id+'"':'style="opacity:.45"')+'><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td>'+(sl?'<td>'+Math.round(eff(p,sl,c))+'</td>':'')+'<td>'+bar(p.fit)+'</td><td>'+(p.form>=3?'<span class="g">▲</span>':p.form<=-3?'<span class="b">▼</span>':'●')+'</td><td>'+bar(p.chem)+'</td><td class="sm">'+(inx[p.id]?'<span class="a">Starting</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div>';
  return h;
 };
+function roleHint(o){var t=[];if(o.a)t.push((o.a>0?'+':'')+'attack');if(o.m)t.push((o.m>0?'+':'')+'midfield');if(o.d)t.push((o.d>0?'+':'')+'defence');if(o.gw)t.push(o.gw>1?'more goals':'fewer goals');if(o.aw)t.push(o.aw>1?'more assists':'fewer assists');return t.length?'Effect: '+t.join(', '):'Standard role, no changes.';}
 function seg2(name,cur,opts){return '<div class="seg" style="min-width:260px">'+opts.map(function(o){return '<button data-a="seg2" data-k="'+name+'" data-v="'+o[0]+'" class="'+(cur===o[0]?'on':'')+'">'+o[1]+'</button>';}).join('')+'</div>';}
 SCR.training=function(){
  var c=U(),T=G.train,sq=squad(c);
@@ -330,10 +333,12 @@ function showMatch(){
  var u=UI.mq.shift(),res=u.res,hc=C(res.h),ac=C(res.a);
  var ev=res.ev.filter(function(e){return e.t!=='Y'||true;});
  var h='<div class="c mut sm">'+esc(u.comp)+(u.round?' · Round '+u.round:'')+'</div><div class="row" style="justify-content:center;gap:20px;margin:10px 0">'+crest(hc,50)+'<div class="score"><span id="sh">0</span> - <span id="sa">0</span></div>'+crest(ac,50)+'</div><div class="row" style="justify-content:center"><b>'+esc(hc.nm)+'</b><span class="mut">·</span><b>'+esc(ac.nm)+'</b></div><div class="c"><span class="pill" id="clk">0\'</span> <button class="btn sm" data-a="skip">Skip ▶▶</button></div><div class="tl" id="tl"></div><div id="after"></div>';
+ var fast=UI.fast;UI.fast=0;
+ if(!fast&&res.S)h=lvHead(hc,ac,u.comp+(u.round?' · Round '+u.round:''))+'<div id="after"></div>';
  openModal(h);
  var m=0,i=0,gh=0,ga=0,tl=$('#tl');
  function end(){
-  clearInterval(UI.anim);UI.anim=null;
+  clearInterval(UI.anim);UI.anim=null;if(typeof lvStop==='function')lvStop();var lc=$('#lvc');if(lc)lc.innerHTML='';
   while(i<ev.length){addEv(ev[i++]);}
   $('#sh').textContent=res.gh;$('#sa').textContent=res.ga;$('#clk').textContent='FT';
   var mine=res.h===G.user?res.sh:res.sa,rows=mine.map(function(id){return {id:id,r:res.rat[id],mn:res.mins[id]};}).sort(function(a,b){return b.r-a.r;});
@@ -346,6 +351,8 @@ function showMatch(){
   if(e.t==='G'){if(e.k==='h')gh++;else ga++;$('#sh').textContent=gh;$('#sa').textContent=ga;}
   tl.insertAdjacentHTML('afterbegin','<div class="ev"><b>'+e.m+'\'</b><span>'+ic+' <span class="'+(mine?'a':'')+'">'+esc(e.txt)+'</span> <span class="mut sm">'+esc(C(e.c).nm)+'</span></div>');
  }
+ if(fast){end();UI.skip=null;return;}
+ if(res.S&&$('#lvs')){UI.skip=end;lvStart({hc:hc,ac:ac,A:res,L:null,addEv:function(e){addEv(e);i++;},end:end});return;}
  UI.anim=setInterval(function(){
   m++;$('#clk').textContent=Math.min(m,90)+'\'';
   while(i<ev.length&&ev[i].m<=m)addEv(ev[i++]);
@@ -392,7 +399,9 @@ function advance(){
  })();
 }
 function kickoff(){
- closeModal();advancing=true;
+ closeModal();
+ if(!(MP.on&&G.mp)&&UI.live!==false){var fxs=userFixtureThisWeek(G.week+1);if(fxs.length===1&&fxs[0].t==='lg'&&liveKickoff(fxs[0]))return;}
+ advancing=true;
  stepGated(function(){
   setTimeout(function(){
    var out;try{out=stepWeek();}catch(e){console.error(e);toast('Error: '+e.message);advancing=false;render();return;}
@@ -448,6 +457,7 @@ var ACT={
  pl:function(d,e){if(e&&e.preventDefault)e.preventDefault();plModal(d.id);},
  dec:function(d){resolve(+d.m,+d.i);if(G.openRetreat){G.openRetreat=0;UI.screen='club';}render();},
  bid:function(d){var r=bidAction(+d.m,d.v);if(r&&r.msg)toast(r.msg);render();},
+ role:function(d){var L=G.lineup;if(!L.roles)L.roles=[];L.roles[UI.selSlot]=d.k;render();},
  slot:function(d){UI.selSlot=UI.selSlot===+d.i?null:+d.i;render();},
  assign:function(d){
   if(UI.selSlot==null){toast('Pick a slot on the pitch first');return;}
@@ -498,7 +508,7 @@ document.addEventListener('change',function(e){
  else if(c==='cslot'){UI.setup.cu.slot=+t.value;startScreen();}
  else if(c==='cname'){UI.setup.cu.name=t.value;}
  else if(c==='openpot'){UI.setup.set.openPot=t.checked;}
- else if(c==='fm'){var L=G.lineup;L.fm=t.value;U().fm=t.value;L.xi=autoXI(U(),t.value);render();}
+ else if(c==='fm'){var L=G.lineup;L.fm=t.value;U().fm=t.value;L.roles=[];L.xi=autoXI(U(),t.value);render();}
  else if(c==='ts'){if(UI.ts[t.dataset.k]===t.value)return;UI.ts[t.dataset.k]=t.value;var r=$('#tres');if(r)r.innerHTML=playerTable(searchPlayers());}
  else if(c==='lgv'){UI.lgView=t.value;render();}
  else if(c==='indiv'){var T=G.train,i=T.indiv.indexOf(t.dataset.id);if(t.checked&&i<0){if(T.indiv.length>=5){toast('Max 5 development plans');t.checked=false;return;}T.indiv.push(t.dataset.id);}else if(!t.checked&&i>=0)T.indiv.splice(i,1);render();}

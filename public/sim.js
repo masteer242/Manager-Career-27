@@ -151,14 +151,14 @@ function lineupFor(c,isUser,wk){
   fixed=fixed.map(function(id,i){if(id)return id;var cand=autoXI(c,L.fm,used)[i];if(cand)used[cand]=1;return cand;});
   var bench=(L.bench||[]).filter(function(id){var p=G.players[id];return p&&p.club===c.id&&avail(p)&&!used[id];});
   if(bench.length<7){var ab=autoBench(c,fixed,9);ab.forEach(function(id){if(bench.length<7&&bench.indexOf(id)<0)bench.push(id);});}
-  return {xi:fixed,bench:bench,fm:L.fm,ment:L.ment||'bal'};
+  return {xi:fixed,bench:bench,fm:L.fm,ment:L.ment||'bal',roles:(L.roles||[]).slice()};
  }
  var fm=c.fm||'4-3-3',x=autoXI(c,fm);
  return {xi:x,bench:autoBench(c,x,7),fm:fm,ment:'bal'};
 }
-function teamR(c,lu){
- var sl=FORM[lu.fm],effs=lu.xi.map(function(id,i){return id?eff(G.players[id],sl[i],c):25;});
- var r=teamRatings(effs,sl);
+function teamR(c,lu,effsO){
+ var sl=FORM[lu.fm],effs=effsO||lu.xi.map(function(id,i){return id?eff(G.players[id],sl[i],c):25;});
+ var r=teamRatings(effs,sl,lu.roles);
  var t=c.tr||{att:0,mid:0,def:0};
  r.att+=t.att;r.mid+=t.mid;r.def+=t.def;
  if(lu.ment==='att'){r.att+=2.5;r.def-=3;}else if(lu.ment==='def'){r.att-=3;r.def+=3;}
@@ -168,8 +168,31 @@ function pickWeighted(items,wf){
  var tot=0,ws=items.map(function(x){var w=Math.max(0.0001,wf(x));tot+=w;return w;});
  var r=R()*tot;for(var i=0;i<items.length;i++){r-=ws[i];if(r<=0)return items[i];}return items[items.length-1];
 }
+/* ---- live matches: first half is played, the user can change things at half time, then the rest is played ---- */
+var LIVEPRE=null;
+function liveSnap(ids){return ids.map(function(id){var p=G.players[id];return [p,p.inj,p.injN,p.ban,p.yc,p.injNew];});}
+function liveRestore(sn){sn.forEach(function(k){var p=k[0];p.inj=k[1];p.injN=k[2];p.ban=k[3];p.yc=k[4];p.injNew=k[5];});}
+function mutateFrom(evs){evs.forEach(function(e){var p=G.players[e.p];if(!p)return;
+ if(e.t==='Y'){p.yc=(p.yc||0)+1;if(!e.sy&&p.yc%5===0)p.ban=(p.ban||0)+1;}
+ else if(e.t==='R')p.ban=(p.ban||0)+(e.bn||0);
+ else if(e.t==='I'){p.injNew=1;p.inj=e.iw;p.injN=e.in;}});}
+function liveStart(f){
+ var hc=C(f.h),ac=C(f.a),sn=liveSnap(hc.sq.concat(ac.sq).filter(function(id){return G.players[id];}));
+ var A=playMatch0(hc,ac,{});
+ liveRestore(sn);
+ return {A:A,h:f.h,a:f.a};
+}
+function liveFinish(L,ht){
+ var A=L.A,res;
+ var changed=ht&&((ht.subs&&ht.subs.length)||(ht.fm&&ht.fm!==A.fh)||ht.ment||ht.roles);
+ if(!changed){res=A;mutateFrom(A.ev);}
+ else{res=playMatch0(C(L.h),C(L.a),{ht:{A:A,us:1,subs:ht.subs,fm:ht.fm,ment:ht.ment,roles:ht.roles}});mutateFrom(A.ev.filter(function(e){return e.m<=45;}));}
+ LIVEPRE={h:L.h,a:L.a,res:res};
+ return res;
+}
 function playMatch(hc,ac,o){
  o=o||{};
+ if(LIVEPRE&&!o.ko&&LIVEPRE.h===hc.id&&LIVEPRE.a===ac.id){var pr=LIVEPRE.res;LIVEPRE=null;return pr;}
  if(MP.on&&G.mp&&!o.ghost){
   var hx=MP.h2h(hc,ac,o);if(hx)return hx;
   var hh=MP.isHumanId(hc.id),ah=MP.isHumanId(ac.id);
@@ -181,17 +204,47 @@ function playMatch(hc,ac,o){
 function playMatch0(hc,ac,o){
  o=o||{};
  var hu=hc.id===G.user,au=ac.id===G.user;
+ var HT=o.ht;
  var hl=lineupFor(hc,hu),al=lineupFor(ac,au);
- var hr=teamR(hc,hl),ar=teamR(ac,al);
+ if(HT){hl={xi:HT.A.xh,bench:HT.A.bh,fm:HT.A.fh,ment:hl.ment,roles:hl.roles};al={xi:HT.A.xa,bench:HT.A.ba,fm:HT.A.fa,ment:al.ment,roles:al.roles};}
  var neutral=o.neutral;
- var lh=1.16*Math.exp((hr.att-ar.def)/31+(hr.mid-ar.mid)/90)*(neutral?1:1.1);
- var la=1.16*Math.exp((ar.att-hr.def)/31+(ar.mid-hr.mid)/90)*(neutral?1:0.92);
- var ev=[],rat={},mins={},state={};
+ var ev=HT?HT.A.ev.filter(function(e){return e.m<=45;}):[],rat={},mins={},state={};
  function side(c,lu,cl){
   var slots=FORM[lu.fm],on=[];
-  lu.xi.forEach(function(id,i){if(id)on.push({id:id,pos:slots[i],from:0,to:95});});
-  var bench=lu.bench.slice(),nsub=0,maxSub=5;
-  var s={c:c,lu:lu,on:on,bench:bench,subs:0,out:{}};
+  lu.xi.forEach(function(id,i){if(id)on.push({id:id,pos:slots[i],from:0,to:95,role:lu.roles&&lu.roles[i],si:i});});
+  var s={c:c,lu:lu,on:on,bench:lu.bench.slice(),subs:0,out:{}};
+  planSubs(s);return s;
+ }
+ /* second half after a half-time pause: first-half events are kept exactly, the rest is re-simulated */
+ function htSide(k,c,lu){
+  var Ao=HT.A.S[k],us=c.id===G.user&&HT.us,on=[],ids={};
+  Ao.on.forEach(function(x){if(x.from<=45){on.push({id:x.id,pos:x.pos,from:x.from,to:x.to>45?95:x.to,sub:x.sub,po:x.po,role:x.role,si:x.si});ids[x.id]=1;}});
+  var s={c:c,lu:{xi:lu.xi,bench:lu.bench,fm:lu.fm,ment:lu.ment,roles:lu.roles},on:on,bench:lu.bench.filter(function(id){return !ids[id];}),subs:0,out:{}};
+  on.forEach(function(x){if(x.sub)s.subs++;});
+  var userSubs=0;
+  if(us){
+   (HT.subs||[]).forEach(function(sb){
+    var ent=on.filter(function(x){return x.id===sb.out&&x.to===95;})[0],bi=s.bench.indexOf(sb.in);
+    if(!ent||bi<0||s.subs>=5)return;
+    ent.to=46;s.bench.splice(bi,1);on.push({id:sb.in,pos:ent.pos,from:46,to:95,sub:1,po:ent.id,si:ent.si});s.subs++;userSubs++;
+    ev.push({m:46,t:'S',c:c.id,p:sb.in,pn:G.players[sb.in].nm,po:ent.id,pon:G.players[ent.id].nm,txt:G.players[sb.in].nm+' replaces '+G.players[ent.id].nm});
+   });
+   if(HT.fm&&HT.fm!==lu.fm){
+    var cur=on.filter(function(x){return x.to===95;}),sN=FORM[HT.fm],free=cur.slice();
+    var ord=sN.map(function(p,i){return i;}).sort(function(a,b){return (sN[a]==='GK'?0:1)-(sN[b]==='GK'?0:1);});
+    ord.forEach(function(i){if(!free.length)return;var best=free.slice().sort(function(a,b){return pen(G.players[a.id].pos,sN[i])-pen(G.players[b.id].pos,sN[i])||G.players[b.id].ovr-G.players[a.id].ovr;})[0];free.splice(free.indexOf(best),1);best.pos=sN[i];best.si=i;});
+    s.lu.fm=HT.fm;s.lu.roles=[];
+   }
+   if(HT.ment)s.lu.ment=HT.ment;
+   if(HT.roles&&(!HT.fm||HT.fm===lu.fm))s.lu.roles=HT.roles.slice();
+   on.forEach(function(x){if(x.to===95)x.role=s.lu.roles&&s.lu.roles[x.si];});
+  }
+  if(!userSubs)planSubs(s);
+  return s;
+ }
+ function ht11(s){var sl=FORM[s.lu.fm],e=[],i;for(i=0;i<11;i++)e.push(null);s.on.forEach(function(x){if(x.to===95&&x.si!=null)e[x.si]=eff(G.players[x.id],sl[x.si],s.c);});return e;}
+ function planSubs(s){
+  var on=s.on,bench=s.bench,c=s.c;
   var wants=[ri(55,68),ri(62,75),ri(70,82)];
   wants.forEach(function(mn){
    if(s.subs>=3||!bench.length)return;
@@ -200,24 +253,28 @@ function playMatch0(hc,ac,o){
    var out=cand.slice().sort(function(a,b){return (G.players[a.id].fit-G.players[b.id].fit)+(G.players[a.id].ovr-G.players[b.id].ovr)*0.4;})[ri(0,Math.min(2,cand.length-1))];
    var opts=bench.filter(function(id){return G.players[id].pos!=='GK';});if(!opts.length)return;
    var best=opts.slice().sort(function(a,b){return pen(G.players[a].pos,out.pos)-pen(G.players[b].pos,out.pos)||G.players[b].ovr-G.players[a].ovr;})[0];
-   out.to=mn;bench.splice(bench.indexOf(best),1);on.push({id:best,pos:out.pos,from:mn,to:95,sub:1,po:out.id});s.subs++;
+   out.to=mn;bench.splice(bench.indexOf(best),1);on.push({id:best,pos:out.pos,from:mn,to:95,sub:1,po:out.id,si:out.si,role:out.role});s.subs++;
    ev.push({m:mn,t:'S',c:c.id,p:best,pn:G.players[best].nm,po:out.id,pon:G.players[out.id].nm,txt:G.players[best].nm+' replaces '+G.players[out.id].nm});
   });
-  return s;
  }
- var S={h:side(hc,hl),a:side(ac,al)};
+ var S=HT?{h:htSide('h',hc,hl),a:htSide('a',ac,al)}:{h:side(hc,hl),a:side(ac,al)};
+ var hr=HT?teamR(hc,S.h.lu,ht11(S.h)):teamR(hc,hl),ar=HT?teamR(ac,S.a.lu,ht11(S.a)):teamR(ac,al);
+ var lh=1.16*Math.exp((hr.att-ar.def)/31+(hr.mid-ar.mid)/90)*(neutral?1:1.1);
+ var la=1.16*Math.exp((ar.att-hr.def)/31+(ar.mid-hr.mid)/90)*(neutral?1:0.92);
+ if(HT){lh*=0.5;la*=0.5;}
  function onAt(s,m){return s.on.filter(function(x){return x.from<=m&&x.to>m;});}
  /* injuries */
  ['h','a'].forEach(function(k){
   var s=S[k];s.on.slice().forEach(function(x){
-   var p=G.players[x.id];var pr=0.0085*p.ip*(1+(100-p.fit)/140)*(s.c.id===G.user?(G.train?G.train.injMul:1):1)*(1-(s.c.st.physio-1)*0.05);
+   if(HT&&x.to<=46)return;
+   var p=G.players[x.id];var pr=(HT?0.5:1)*0.0085*p.ip*(1+(100-p.fit)/140)*(s.c.id===G.user?(G.train?G.train.injMul:1):1)*(1-(s.c.st.physio-1)*0.05);
    if(R()<pr){
-    var m=ri(Math.max(1,x.from+1),90);if(m>=x.to)return;
+    var m=ri(Math.max(HT?47:1,x.from+1),90);if(m>=x.to)return;
     var rem=x.to;x.to=m;p.injNew=1;
-    var len=pickInj();ev.push({m:m,t:'I',c:s.c.id,p:p.id,pn:p.nm,len:len.w,txt:p.nm+' goes off injured ('+len.n+')'});
+    var len=pickInj();ev.push({m:m,t:'I',c:s.c.id,p:p.id,pn:p.nm,len:len.w,iw:len.w,in:len.n,txt:p.nm+' goes off injured ('+len.n+')'});
     p.inj=len.w;p.injN=len.n;
     var opts=s.bench.filter(function(id){return G.players[id].pos!=='GK'||p.pos==='GK';});
-    if(opts.length&&s.subs<5){var best=opts.slice().sort(function(a,b){return pen(G.players[a].pos,x.pos)-pen(G.players[b].pos,x.pos)||G.players[b].ovr-G.players[a].ovr;})[0];s.bench.splice(s.bench.indexOf(best),1);s.on.push({id:best,pos:x.pos,from:m,to:rem,sub:1,po:p.id});s.subs++;ev.push({m:m,t:'S',c:s.c.id,p:best,pn:G.players[best].nm,po:p.id,pon:p.nm,txt:G.players[best].nm+' replaces '+p.nm});}
+    if(opts.length&&s.subs<5){var best=opts.slice().sort(function(a,b){return pen(G.players[a].pos,x.pos)-pen(G.players[b].pos,x.pos)||G.players[b].ovr-G.players[a].ovr;})[0];s.bench.splice(s.bench.indexOf(best),1);s.on.push({id:best,pos:x.pos,from:m,to:rem,sub:1,po:p.id,si:x.si,role:x.role});s.subs++;ev.push({m:m,t:'S',c:s.c.id,p:best,pn:G.players[best].nm,po:p.id,pon:p.nm,txt:G.players[best].nm+' replaces '+p.nm});}
    }
   });
  });
@@ -225,11 +282,12 @@ function playMatch0(hc,ac,o){
  var redAt={h:null,a:null},sentOff={};
  var cardList=[];
  ['h','a'].forEach(function(k){
-  var n=poisson(1.7);for(var q=0;q<n;q++)cardList.push({k:k,m:ri(5,92),t:'Y'});
-  if(R()<0.03)cardList.push({k:k,m:ri(10,90),t:'X'});
+  var n=poisson(HT?0.85:1.7);for(var q=0;q<n;q++)cardList.push({k:k,m:ri(HT?46:5,92),t:'Y'});
+  if(R()<(HT?0.015:0.03))cardList.push({k:k,m:ri(HT?46:10,90),t:'X'});
  });
  cardList.sort(function(x,y){return x.m-y.m;});
  var booked={};
+ if(HT)ev.forEach(function(e){if(e.t==='Y'&&!e.sy)booked[e.p]=e.m;if(e.t==='R'){sentOff[e.p]=1;var kk=e.c===hc.id?'h':'a';if(redAt[kk]==null)redAt[kk]=e.m;}});
  cardList.forEach(function(cd){
   var k=cd.k,m=cd.m,pl=onAt(S[k],m).filter(function(z){return !sentOff[z.id];});
   if(cd.t==='X')pl=pl.filter(function(z){return z.pos!=='GK';});
@@ -237,34 +295,35 @@ function playMatch0(hc,ac,o){
   var x=cd.t==='X'?pick(pl):pickWeighted(pl,function(z){return (z.pos==='CB'||z.pos==='CDM'?1.6:z.pos==='GK'?0.15:1)*(booked[z.id]?0.25:1);}),p=G.players[x.id];
   var s_=S[k];
   function dismiss(txt,ban){
-   ev.push({m:m,t:'R',c:s_.c.id,p:p.id,pn:p.nm,txt:txt});p.ban=(p.ban||0)+ban;sentOff[p.id]=1;x.to=Math.min(x.to,m);
+   ev.push({m:m,t:'R',c:s_.c.id,p:p.id,pn:p.nm,txt:txt,bn:ban});p.ban=(p.ban||0)+ban;sentOff[p.id]=1;x.to=Math.min(x.to,m);
    if(redAt[k]==null)redAt[k]=m;
    /* cancel any planned substitution of this player after the dismissal */
    for(var ei=ev.length-1;ei>=0;ei--){var e=ev[ei];if(e.t==='S'&&e.po===p.id&&e.m>=m){ev.splice(ei,1);var oi=s_.on.findIndex(function(o){return o.po===p.id&&o.from>=m;});if(oi>=0){var rid=s_.on[oi].id;s_.on.splice(oi,1);s_.bench.push(rid);s_.subs--;}}}
   }
   if(booked[p.id]&&m<=booked[p.id]){m=booked[p.id]+ri(1,5);if(m>94||m>=x.to)return;}
   if(cd.t==='X'){dismiss(p.nm+' sent off (straight red)',ri(1,3));return;}
-  if(booked[p.id]){if(m<=booked[p.id]){m=booked[p.id]+ri(2,6);if(m>94)return;}ev.push({m:m,t:'Y',c:s_.c.id,p:p.id,pn:p.nm,txt:p.nm+' booked (second yellow)'});p.yc++;dismiss(p.nm+' sent off (second yellow)',1);}
+  if(booked[p.id]){if(m<=booked[p.id]){m=booked[p.id]+ri(2,6);if(m>94)return;}ev.push({m:m,t:'Y',c:s_.c.id,p:p.id,pn:p.nm,txt:p.nm+' booked (second yellow)',sy:1});p.yc++;dismiss(p.nm+' sent off (second yellow)',1);}
   else{booked[p.id]=m;ev.push({m:m,t:'Y',c:s_.c.id,p:p.id,pn:p.nm,txt:p.nm+' booked'});p.yc++;if(p.yc%5===0)p.ban=(p.ban||0)+1;}
  });
  /* scoreline - a red card costs the side a chunk of its strength for the rest of the game */
  var fh=1,fa=1;
  if(redAt.h!=null){fh*=1-0.30*(95-redAt.h)/95;fa*=1+0.30*(95-redAt.h)/95;}
  if(redAt.a!=null){fa*=1-0.30*(95-redAt.a)/95;fh*=1+0.30*(95-redAt.a)/95;}
- var gh=Math.min(9,poisson(lh*fh)),ga=Math.min(9,poisson(la*fa));
+ var g1={h:0,a:0};if(HT)ev.forEach(function(e){if(e.t==='G')g1[e.k]++;});
+ var gh=g1.h+Math.min(Math.max(0,9-g1.h),poisson(lh*fh)),ga=g1.a+Math.min(Math.max(0,9-g1.a),poisson(la*fa));
  /* goals */
  var gl={h:[],a:[]};
  function goalFor(k,m){
   var s=S[k],pl=onAt(s,m);if(!pl.length)return;
-  var sc=pickWeighted(pl,function(x){var p=G.players[x.id];return (GW[x.pos]||0.05)*Math.exp((p.ovr-72)/11)*(1+(p.form||0)*0.03);});
-  var as=pickWeighted(pl.filter(function(x){return x.id!==sc.id;}),function(x){var p=G.players[x.id];return (0.15+(GW[x.pos]||0.05)*(x.pos==='CAM'||x.pos==='LW'||x.pos==='RW'?1.4:0.7)+(x.pos==='CM'?0.25:0)+(x.pos==='LB'||x.pos==='RB'?0.12:0))*Math.exp((p.ovr-72)/14);});
+  var sc=pickWeighted(pl,function(x){var p=G.players[x.id];return (GW[x.pos]||0.05)*(roleMod(x.pos,x.role).gw||1)*Math.exp((p.ovr-72)/11)*(1+(p.form||0)*0.03);});
+  var as=pickWeighted(pl.filter(function(x){return x.id!==sc.id;}),function(x){var p=G.players[x.id];return (0.15+(GW[x.pos]||0.05)*(x.pos==='CAM'||x.pos==='LW'||x.pos==='RW'?1.4:0.7)+(x.pos==='CM'?0.25:0)+(x.pos==='LB'||x.pos==='RB'?0.12:0))*(roleMod(x.pos,x.role).aw||1)*Math.exp((p.ovr-72)/14);});
   var own=R()<0.03;
   var p=G.players[sc.id],a=R()<0.72&&as?G.players[as.id]:null;
   ev.push({m:m,t:'G',c:s.c.id,k:k,p:sc.id,pn:p.nm,as:a?a.id:null,asn:a?a.nm:null,sub:!!sc.sub,txt:p.nm+(a?' (assist: '+a.nm+')':'')});
   gl[k].push(m);
  }
- for(var i=0;i<gh;i++)goalFor('h',ri(1,94));
- for(var j=0;j<ga;j++)goalFor('a',ri(1,94));
+ for(var i=g1.h;i<gh;i++)goalFor('h',ri(HT?46:1,94));
+ for(var j=g1.a;j<ga;j++)goalFor('a',ri(HT?46:1,94));
  ev.sort(function(a,b){return a.m-b.m;});
  /* ratings */
  var cs={h:ga===0,a:gh===0};
@@ -280,7 +339,7 @@ function playMatch0(hc,ac,o){
  ev.forEach(function(e){if(e.t==='G'){rat[e.p]+=0.95;if(e.as&&rat[e.as]!=null)rat[e.as]+=0.55;}if(e.t==='R'&&rat[e.p]!=null)rat[e.p]-=1.3;if(e.t==='Y'&&rat[e.p]!=null)rat[e.p]-=0.25;});
  var motm=null,mb=0;
  Object.keys(rat).forEach(function(id){var v=clamp(rat[id],3.2,10),mn=mins[id];if(mn<20){rat[id]=clamp(6+(rat[id]-6)*0.5,5,8.5);}else rat[id]=v;if(rat[id]>mb&&mn>=45){mb=rat[id];motm=id;}});
- var out={h:hc.id,a:ac.id,gh:gh,ga:ga,ev:ev,rat:rat,mins:mins,xh:hl.xi,xa:al.xi,bh:hl.bench,ba:al.bench,fh:hl.fm,fa:al.fm,motm:motm,rh:hr,ra:ar,sh:S.h.on.map(function(x){return x.id;}),sa:S.a.on.map(function(x){return x.id;}),S:S};
+ var out={h:hc.id,a:ac.id,gh:gh,ga:ga,ev:ev,rat:rat,mins:mins,xh:hl.xi,xa:al.xi,bh:hl.bench,ba:al.bench,fh:hl.fm,fa:al.fm,motm:motm,rh:hr,ra:ar,sh:S.h.on.map(function(x){return x.id;}),sa:S.a.on.map(function(x){return x.id;}),S:S,fm2:{h:S.h.lu.fm,a:S.a.lu.fm}};
  return out;
 }
 function pickInj(){
