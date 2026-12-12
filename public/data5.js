@@ -123,11 +123,13 @@
  ].join(';');
 
  /* ---- Tottenham: ratings/potential re-tuned for Dec 2026 (ovr, pot), ages and captains corrected ---- */
- var SPURS={
-  'Jan Paul van Hecke':[83,85],'Micky van de Ven':[85,88],'Pedro Porro':[84,86],'Destiny Udogie':[81,86],
-  'Wilson Odobert':[79,86],'Mathys Tel':[78,87],'Junai Byfield':[69,88],'Mohammed Kudus':[83,87],'Sandro Tonali':[85,87],
-  'Xavi Simons':[83,88],'Savinho':[81,87],'Lucas Bergvall':[80,89],'Archie Gray':[80,89],'Antonin Kinsky':[78,86],
-  'Mateus Fernandes':[78,86],'Luca Williams-Barnett':[71,89]
+ var SPURS={ /* Dec 2026 re-tune: closer to Arsenal (top XI ~85 vs ~86) */
+  'Sandro Tonali':[87,88],'Micky van de Ven':[86,89],'Xavi Simons':[86,89],'Pedro Porro':[85,87],'Jan Paul van Hecke':[84,86],
+  'Omar Marmoush':[84,86],'Mohammed Kudus':[84,87],'James Maddison':[84,84],'Dejan Kulusevski':[84,86],'Savinho':[83,88],
+  'Destiny Udogie':[83,87],'Antonin Kinsky':[82,87],'Lucas Bergvall':[82,89],'Archie Gray':[82,89],'Wilson Odobert':[81,87],
+  'Conor Gallagher':[81,83],'Dominic Solanke':[81,82],'Mateus Fernandes':[80,87],'Mathys Tel':[80,88],'Andrew Robertson':[80,80],
+  'Mykhailo Mudryk':[79,82],'Rodrigo Bentancur':[79,80],'Marcos Senesi':[78,79],'Tosin Adarabioyo':[78,79],'Richarlison':[78,79],
+  'Martin Dubravka':[75,75],'Luca Williams-Barnett':[72,89],'Junai Byfield':[70,88]
  };
  save('Tottenham',rows('Tottenham').map(function(r){var p=r.split(','),t=SPURS[p[0]];
   if(t){p[3]=String(t[0]);p[4]=String(Math.max(t[0],t[1]));}
@@ -136,6 +138,10 @@
   if(p.length<6)p[5]='';
   if((p[0]==='Micky van de Ven'||p[0]==='Pedro Porro')&&p[5].indexOf('K')<0)p[5]+='K';
   return p.join(',');}));
+
+ /* ---- Man United: 19th in the Premier League in Dec 2026, so rated as a mid/lower-table side (about -3) ---- */
+ save('Man United',rows('Man United').map(function(r){var p=r.split(','),age=+p[1],d=age>=24?3:2;
+  p[3]=String(+p[3]-d);p[4]=String(age>29?+p[3]:Math.max(+p[3],+p[4]-2));return p.join(',');}));
 
  /* ---- prime-age players were given no room to grow (pot = ovr): give everyone 29 or under a small minimum (players grow until 29) ---- */
  function minGap(age){return age<=19?8:age<=21?6:age<=23?5:age<=25?4:age<=27?3:age<=29?2:0;}
