@@ -390,7 +390,7 @@ function applyMatch(res,comp,o){
   var streak=0;for(var i=c.form.length-1;i>=0;i--){if(c.form[i]<0)streak++;else break;}
   c.tc=clamp(c.tc+(w>0?1.8:w<0?-2.4:0)-(streak>=3?2.5:0),5,100);
   var kk=c===hc?'h':'a',fm=res.fm2?res.fm2[kk]:(kk==='h'?res.fh:res.fa);
-  learnTactics(c,fm,res.tc2?res.tc2[kk]:null,c.id===G.user&&G.train&&G.train.focus==='tac'?1.6:1);
+  learnTactics(c,fm,res.tc2?res.tc2[kk]:null,c.id===G.user&&G.train&&G.train.famMul||1);
  });
  if(comp==='lg')tableAdd(hc.lg,hc.id,ac.id,res.gh,res.ga,1);
 }
@@ -457,6 +457,7 @@ var WK={};
 function stepWeek(userMatch){
  var w=G.week+1;
  if(w>46)return seeded('end',endSeason);
+ setTrain();
  G.week=w;
  var rep=[];
  var ml=matchesForWeek(w);
@@ -499,6 +500,7 @@ function stepWeek(userMatch){
  userRes.forEach(function(u){G.res.unshift({w:w,y:G.year,comp:u.comp,h:u.res.h,a:u.res.a,gh:u.res.gh,ga:u.res.ga,pens:u.pens,win:u.w});});
  if(G.res.length>80)G.res.length=80;
  if(userRes.length)userScenarios(userRes);
+ if(userRes.length&&typeof pressAfter==='function')pressAfter(userRes);
  weeklyUser();
  if(G.eventsOn)randomScenario();
  seeded('ai',aiTransfers);
@@ -536,25 +538,9 @@ function weeklyUpkeep(){
   c.tc=clamp(c.tc+(target-c.tc)*0.08,5,100);
  });
 }
-function trainingMods(){
- var T=G.train,c=U(),mod={};
- return T;
-}
-function setTrain(){
- var T=G.train,c=U();
- c.tr={att:0,mid:0,def:0};
- var f=T.focus;
- if(f==='att'){c.tr.att=1.4;c.tr.def=-0.4;}else if(f==='mid'){c.tr.mid=1.4;}else if(f==='def'){c.tr.def=1.4;c.tr.att=-0.4;}
- else if(f==='tac'){c.tr.att=c.tr.mid=c.tr.def=0.7;}else if(f==='bal'){c.tr.att=c.tr.mid=c.tr.def=0.3;}
- T.injMul=T.int==='light'?0.65:T.int==='hard'?1.4:1;
- T.rec=(f==='fit'?3:0)+(T.int==='light'?3:T.int==='hard'?-3:0);
- T.gmul=(T.int==='light'?0.9:T.int==='hard'?1.15:1)*(f==='yth'?1.1:1);
- if(f==='fit'){c.tr.att+=0.3;c.tr.def+=0.3;}
-}
 function weeklyUser(){
- var c=U(),T=G.train;
- if(T&&T.focus==='tac')c.tc=Math.min(100,c.tc+0.5);
- if(T&&T.int==='hard')squad(c).forEach(function(p){p.fit=clamp(p.fit-2.5,10,100);});
+ trainWeekly();
+ if(typeof academyWeekly==='function')academyWeekly();
  /* income */
 
  /* monthly growth */
@@ -574,7 +560,7 @@ function annualGrowth(p,cl){
   var mul=1;
   if(age<=22){mul*=(0.75+0.5*(p.pp||0.3));}
   var train=1;
-  if(cl&&cl.id===G.user&&G.train){train=G.train.gmul*(0.92+cl.st.coach*0.04)*(G.train.indiv&&G.train.indiv.indexOf(p.id)>=0?1.25:1);if(G.train.focus==='yth'&&age<=21)train*=1.12;train*=1+(cl.st.legends.length?0.03:0);}
+  if(cl&&cl.id===G.user&&G.train){train=G.train.gmul*(0.92+cl.st.coach*0.04)*(G.train.indiv&&G.train.indiv.indexOf(p.id)>=0?1.25:1);if(G.train.yth>1&&age<=21)train*=G.train.yth;if(typeof academyGrowthMul==='function')train*=academyGrowthMul(p,cl);train*=1+(cl.st.legends.length?0.03:0);}
   else if(cl){train=0.92+cl.st.coach*0.04;}
   if(p.loan)mul*=1.15;
   g*=mul*train;

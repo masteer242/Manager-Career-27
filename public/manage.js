@@ -325,11 +325,7 @@ function userScenarios(userRes){
     decide('injury',p.nm+' injured: '+p.injN,p.nm+' ('+p.pos+', '+ovr(p)+') is out for '+p.inj+' week'+(p.inj>1?'s':'')+'. You need to decide how to cover.',opts,{pid:p.id,c:cands.map(function(q){return q.id;})});made++;
    }
   });
-  /* press / slump */
-  if(gag-gf>=3&&R()<0.8){
-   decide('press','Press conference after '+gf+'-'+gag+' defeat','The media are circling after the heavy loss. How do you respond?',
-    [{t:'Defend the players',d:'Dressing room loyalty up; board slightly cooler.'},{t:'Take responsibility',d:'Board and fans respect it; players a bit relieved.'},{t:'Criticise the performance',d:'Wake-up call. Risky: morale drops, but may spark a reaction.'}],{});
-  }
+  /* slump (post-match questions are in press.js) */
   var f=c.form.slice(-4);
   if(f.length>=4&&f.every(function(x){return x<=0;})&&f.filter(function(x){return x<0;}).length>=3&&!G.inbox.some(function(m){return m.kind==='slump'&&G.week-m.w<6;})){
    decide('slump','Dressing room spirit is low','Four games without a win. Staff suggest a reset. A team retreat could rebuild the bond, or you could simply bring the lads in for tougher training.',
@@ -540,7 +536,7 @@ function jobOffers(){
  shuffle(all);return all.slice(0,6);
 }
 function takeJob(id){
- G.user=id;G.over=null;G.board=null;G.cool=0;G.train={focus:'bal',int:'normal',indiv:[]};setTrain();
+ G.user=id;G.over=null;G.board=null;G.cool=0;G.train={sel:TR_DEF.slice(),int:'normal',indiv:[]};setTrain();
  G.lineup={fm:C(id).fm,xi:autoXI(C(id),C(id).fm),bench:[],ment:'bal',auto:true};
  var s=U().st.scouts;if(!s.length){var sc=newScout(clamp(Math.round(U().rep/32),1,4));sc.reg=REGOF[LG[U().lg].c]||'British Isles';U().st.scouts.push(sc);}
  setObjectives();G.board.conf=60;
@@ -623,8 +619,7 @@ function endSeason(){
  Object.keys(G.clubs).forEach(function(id){
   var cl=G.clubs[id],l=LG[cl.lg];
   if(id===G.user){localIds(function(){
-   var q=3+Math.floor(cl.fac.yo/1.5)+(cl.st.ych>=4?1:0);
-   for(var i=0;i<q;i++){var o=genProspect(38+cl.rep*0.35+cl.fac.yo*1.4+cl.st.ych*1.2,cl.rep,l.pool,l.id,15,17,cl.fac.yo*0.6+cl.st.ych*0.6);o.club=id;o.ovr=clamp(o.ovr-8,22,58);o.pot=clamp(Math.max(o.pot,o.ovr+6),o.ovr+4,92);var p=mkP(o);cl.sq.splice(cl.sq.indexOf(p.id),0);cl.yth.push(p.id);p.wage=0.3;p.con=3;}
+   academyIntake(cl);
    /* release 21+ academy that are poor */
    cl.yth.slice().forEach(function(pid){var p=P(pid);if(p.age>=21){cl.yth.splice(cl.yth.indexOf(pid),1);p.club=null;G.fa.push(pid);}});
   });}else if(MP.on&&MP.isFriendClub(id)){
@@ -710,7 +705,7 @@ function newGame(set,clubId,customs,mp){
  setupSeason();
  if(mp){R=Math.random;G.mp.base=G.pid;}
  var c=U();
- G.train={focus:'bal',int:'normal',indiv:[]};setTrain();
+ G.train={sel:TR_DEF.slice(),int:'normal',indiv:[]};setTrain();
  G.lineup={fm:c.fm,xi:autoXI(c,c.fm),bench:[],ment:'bal',auto:true};
  var reg=REGOF[LG[c.lg].c]||'British Isles';
  var n=c.rep>=70?3:c.rep>=45?2:1;if(typeof CLUB_INFRA!=='undefined'&&CLUB_INFRA[c.raw]&&CLUB_INFRA[c.raw].sc)n=Math.max(n,CLUB_INFRA[c.raw].sc.length);

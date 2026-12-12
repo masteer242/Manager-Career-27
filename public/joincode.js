@@ -186,7 +186,7 @@ MP.adopt=function(W,r,me){
  G.inbox=[];G.know={};G.shortlist=[];G.reports=[];G.cool=0;G.sl={};G.forceStart={};G.benchNext={};G.res=[];G.over=null;
  G.board=null;G.seasonSummary=null;G.lastReport=null;G.openRetreat=0;
  var c=U();
- G.train={focus:'bal',int:'normal',indiv:[]};setTrain();
+ G.train={sel:TR_DEF.slice(),int:'normal',indiv:[]};setTrain();
  G.lineup={fm:c.fm,xi:autoXI(c,c.fm),bench:[],ment:'bal',auto:true};
  var reg=REGOF[LG[c.lg].c]||'British Isles',n=c.rep>=70?3:c.rep>=45?2:1;
  c.st=c.st||{};c.st.scouts=[];

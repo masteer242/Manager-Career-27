@@ -205,15 +205,6 @@ SCR.tactics=function(){
 };
 function roleHint(o){var t=[];if(o.a)t.push((o.a>0?'+':'')+'attack');if(o.m)t.push((o.m>0?'+':'')+'midfield');if(o.d)t.push((o.d>0?'+':'')+'defence');if(o.gw)t.push(o.gw>1?'more goals':'fewer goals');if(o.aw)t.push(o.aw>1?'more assists':'fewer assists');return t.length?'Effect: '+t.join(', '):'Standard role, no changes.';}
 function seg2(name,cur,opts){return '<div class="seg" style="min-width:260px">'+opts.map(function(o){return '<button data-a="seg2" data-k="'+name+'" data-v="'+o[0]+'" class="'+(cur===o[0]?'on':'')+'">'+o[1]+'</button>';}).join('')+'</div>';}
-SCR.training=function(){
- var c=U(),T=G.train,sq=squad(c);
- var foc=[['bal','Balanced','Small boost to all lines'],['att','Attacking drills','+Attack rating, slightly weaker defence'],['mid','Midfield control','+Midfield rating'],['def','Defensive shape','+Defence, less attacking threat'],['fit','Fitness &amp; recovery','Faster recovery, small all-round boost'],['tac','Tactical cohesion','Builds team spirit weekly, small all-round boost'],['yth','Youth development','Faster growth for under-21s']];
- var h='<h2>Training</h2><div class="grid g2"><div class="card"><h3>Team focus</h3>'+foc.map(function(f){return '<button class="opt" style="'+(T.focus===f[0]?'border-color:var(--acc);background:#10261f':'')+'" data-a="tfocus" data-v="'+f[0]+'">'+f[1]+'<small>'+f[2]+'</small></button>';}).join('')+
- '<h3 style="margin-top:12px">Intensity</h3>'+seg('tint',T.int,[['light','Light'],['normal','Normal'],['hard','Intense']]).replace(/data-a="set"/g,'data-a="tint"')+'<div class="mut sm" style="margin-top:4px">Light: fewer injuries, slower growth. Intense: faster growth, more injuries and fatigue.</div></div>'+
- '<div class="card"><h3>Coaching staff</h3><div class="kv"><span>Coaches</span><span>'+stars(c.st.coach)+'</span><span>Physios</span><span>'+stars(c.st.physio)+'</span><span>Assistant</span><span>'+stars(c.st.asst)+'</span><span>Youth coach</span><span>'+stars(c.st.ych)+'</span><span>Training facilities</span><span>'+stars(c.fac.tr)+'</span></div>'+(c.st.legends.length?'<div class="sm a" style="margin-top:8px">Club legends on staff: '+c.st.legends.map(function(l){return esc(l.nm);}).join(', ')+' (youth growth bonus)</div>':'')+'<div class="mut sm" style="margin-top:8px">Upgrade staff in the Staff screen and facilities in the Club screen. Better coaches speed up player growth.</div></div></div>';
- h+='<div class="card"><h3>Individual development plans ('+T.indiv.length+'/5)</h3><div class="mut sm" style="margin-bottom:8px">Selected players grow ~25% faster. Best used on high-potential youngsters.</div><table><tr><th>Plan</th><th>Pos</th><th>Name</th><th>Age</th><th>OVR</th><th>POT</th><th>Growth room</th></tr>'+sq.slice().sort(function(a,b){return (b.pot-b.ovr)-(a.pot-a.ovr);}).slice(0,16).map(function(p){var on=T.indiv.indexOf(p.id)>=0;return '<tr><td><input type="checkbox" data-c="indiv" data-id="'+p.id+'" '+(on?'checked':'')+'></td><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+p.age+'</td><td>'+ob(p.ovr)+'</td><td>'+potStr(p)+'</td><td>+'+Math.max(0,Math.round(p.pot-p.ovr))+'</td></tr>';}).join('')+'</table></div>';
- return h;
-};
 function playerRow(p,extra){
  var ov=ovrView(p),it=p.club===G.user?null:interest(p,U(),{role:'rot'}),cl=p.club?C(p.club):null;
  return '<tr class="cl" data-a="pl" data-id="'+p.id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+' '+(p.fl.indexOf('L')>=0?'<span class="a">♥</span>':'')+(p.fl.indexOf('R')>=0?'<span class="w">🎓</span>':'')+'</td><td>'+p.age+'</td><td>'+ob(ov.v,(ov.fuzzy?'~':'')+ov.v)+'</td><td class="mut">'+potStr(p)+'</td><td>'+(cl?esc(cl.nm):'<span class="a">Free agent</span>')+'</td><td class="sm mut">'+(cl?esc(LG[cl.lg].n):'')+'</td><td>'+(p.club?fmtM(askPrice(p,U())):'Free')+'</td><td>'+fmtK(wageDemand(p,U()))+'</td><td>'+(it?(it.ok?'<span class="g" title="'+esc(it.reasons.join('; '))+'">● '+it.score+'</span>':'<span class="b" title="'+esc(it.reasons.join('; '))+'">✕ '+esc(it.reasons[0]||'')+'</span>'):'')+'</td></tr>';
@@ -253,12 +244,6 @@ SCR.scouting=function(){
  h+='<div><h3>Your scouts ('+sc.length+'/5)</h3>'+(sc.map(function(s){return '<div class="card"><div class="row"><b>'+esc(s.nm)+'</b>'+stars(s.ab)+'<span class="spacer"></span><span class="mut sm">'+s.found+' reports</span><button class="btn d sm" data-a="fire" data-id="'+s.id+'">Dismiss</button></div><div class="row wrap" style="margin-top:8px"><label class="f">Region<select data-c="sc" data-id="'+s.id+'" data-k="reg">'+Object.keys(REGIONS).map(function(r){return '<option '+(r===s.reg?'selected':'')+'>'+esc(r)+'</option>';}).join('')+'</select></label><label class="f">Focus<select data-c="sc" data-id="'+s.id+'" data-k="foc">'+[['youth','Youth (15-19)'],['young','Young (up to 22)'],['any','Any age']].map(function(o){return '<option value="'+o[0]+'" '+(o[0]===s.foc?'selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label><label class="f">Position<select data-c="sc" data-id="'+s.id+'" data-k="pos">'+['any'].concat(POS).map(function(x){return '<option '+(x===s.pos?'selected':'')+'>'+x+'</option>';}).join('')+'</select></label></div><div class="mut sm" style="margin-top:6px">Rating accuracy ±'+[5,4,3,2,1][s.ab-1]+' · Potential bracket width ~'+[24,18,13,9,6][s.ab-1]+'</div></div>';}).join('')||'<div class="mut">No scouts. Hire one.</div>')+
  '<h3 style="margin-top:14px">Available scouts</h3>'+G.scoutPool.map(function(s,i){return '<div class="card row"><div><b>'+esc(s.nm)+'</b><div>'+stars(s.ab)+'</div></div><span class="spacer"></span><button class="btn p sm" data-a="hire" data-i="'+i+'">Hire · '+fmtM(s.cost)+'</button></div>';}).join('')+'</div>';
  h+='<div><h3>Recent reports</h3>'+((G.reports||[]).slice(0,18).map(function(r){var p=G.players[r.pid];if(!p)return '';var ov=ovrView(p);return '<div class="card" style="padding:10px"><div class="row">'+pb(p.pos)+'<b>'+esc(p.nm)+'</b><span class="mut sm">'+p.age+' · '+esc(p.nat)+' · '+(p.club?esc(C(p.club).nm):'<span class="a">Unattached</span>')+'</span></div><div class="row wrap" style="margin-top:6px"><span>Now '+ob(ov.v,(ov.fuzzy?'~':'')+ov.v)+'</span><span>Potential <b class="a">'+potStr(p)+'</b></span><span class="mut sm">via '+esc(r.scn)+' ('+esc(r.reg)+')</span></div><div class="row wrap" style="margin-top:6px"><button class="btn sm" data-a="pl" data-id="'+p.id+'">Open</button><button class="btn sm" data-a="short" data-id="'+p.id+'">Shortlist</button><button class="btn sm" data-a="scoutmore" data-id="'+p.id+'">Scout further · £50k</button></div></div>';}).join('')||'<div class="mut">No reports yet. Assign regions and keep playing weeks.</div>')+'</div></div>';
- return h;
-};
-SCR.academy=function(){
- var c=U(),y=c.yth.map(P).filter(Boolean).sort(function(a,b){return b.pot-a.pot;});
- var h='<h2>Youth academy</h2><div class="grid g3"><div class="card"><h3>Academy level</h3>'+stars(c.fac.yo)+'</div><div class="card"><h3>Youth coach</h3>'+stars(c.st.ych)+'</div><div class="card"><h3>Intake</h3><div class="sm">New youngsters each summer. Facility and youth coach quality decide how many and how good.</div></div></div>';
- h+='<div class="card" style="padding:6px"><table><tr><th>Pos</th><th>Name</th><th>Age</th><th>OVR</th><th>POT</th><th>Growth</th><th></th></tr>'+(y.map(function(p){return '<tr><td>'+pb(p.pos)+'</td><td><a href="#" data-a="pl" data-id="'+p.id+'">'+esc(p.nm)+'</a></td><td>'+p.age+'</td><td>'+ob(p.ovr)+'</td><td>'+potStr(p)+'</td><td>'+(p.pot-p.ovr>=18?'<span class="g">Wonderkid</span>':p.pot-p.ovr>=10?'High':'Normal')+'</td><td><button class="btn p sm" data-a="promote" data-id="'+p.id+'">Promote</button> <button class="btn sm" data-a="loanopen" data-id="'+p.id+'">Loan</button> <button class="btn d sm" data-a="release" data-id="'+p.id+'">Release</button></td></tr>';}).join('')||'<tr><td colspan="7" class="mut">No academy players yet. Intake arrives at season end, or sign scouted youngsters to the academy.</td></tr>')+'</table></div>';
  return h;
 };
 function upCost(l){return Math.round((l*0.9+0.6)*10)/10;}
@@ -389,6 +374,7 @@ function afterWeek(){
  var pd=pendingDecisions().length;
  if(pd){toast('You have '+pd+' decision'+(pd>1?'s':'')+' to make.');UI.screen='inbox';render();}
  checkEnd();
+ if(typeof pressPending==='function'&&pressPending()&&pressPending().w===G.week&&!$('#mod .modal'))pressOpen();
 }
 function checkEnd(){
  if(G.over){overModal();return;}
@@ -492,8 +478,6 @@ var ACT={
  auto:function(){var L=G.lineup;L.auto=!L.auto;if(L.auto){L.xi=autoXI(U(),L.fm);}render();},
  seg2:function(d){G.lineup[d.k]=d.v;render();},
  tac:function(d){var L=G.lineup;L.tac=tacOf(L);L.tac[d.k]=d.v;render();},
- tfocus:function(d){G.train.focus=d.v;setTrain();render();},
- tint:function(d){G.train.int=d.v;setTrain();render();},
  ttab:function(d){UI.tab.tr=d.t;render();},
  offer:function(d){
   var id=d.id,p=P(id),fe=$('#of-fee'),fee=fe?+fe.value:0,wage=+$('#of-wage').value,yrs=+$('#of-yrs').value,role=$('#of-role').value;
