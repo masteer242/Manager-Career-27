@@ -141,27 +141,26 @@ function lineupFor(c,isUser,wk){
   var L=G.lineup;
   if(L.auto){L.fm=c.fm;}
   var xi=L.xi.slice(),used={};
-  if(L.auto){var ex={};Object.keys(G.benchNext||{}).forEach(function(k){ex[k]=1;});xi=autoXI(c,L.fm,ex);}
+  if(L.auto){var ex={};Object.keys(G.benchNext||{}).forEach(function(k){ex[k]=1;});xi=autoXI(c,L.fm,ex,L.roles);}
   Object.keys(G.forceStart||{}).forEach(function(fid){var fp=G.players[fid];if(!fp||fp.club!==c.id||!avail(fp)||xi.indexOf(fid)>=0)return;
    var slots2=FORM[L.fm],bi=-1,bv=-99;xi.forEach(function(id,i){var q=id&&G.players[id];if(!q)return;var v=-pen(fp.pos,slots2[i])-(q.ovr>fp.ovr+6?5:0);if(slots2[i]!=='GK'&&v>bv){bv=v;bi=i;}});if(bi>=0)xi[bi]=fid;});
   var res=[];
-  var autoX=autoXI(c,L.fm,{});
   var fixed=xi.map(function(id){var p=id&&G.players[id];return p&&p.club===c.id&&avail(p)&&!used[id]&&(used[id]=1)?id:null;});
   var sl=FORM[L.fm];
-  fixed=fixed.map(function(id,i){if(id)return id;var cand=autoXI(c,L.fm,used)[i];if(cand)used[cand]=1;return cand;});
+  fixed=fixed.map(function(id,i){if(id)return id;var cand=autoXI(c,L.fm,used,L.roles)[i];if(cand)used[cand]=1;return cand;});
   var bench=(L.bench||[]).filter(function(id){var p=G.players[id];return p&&p.club===c.id&&avail(p)&&!used[id];});
   if(bench.length<7){var ab=autoBench(c,fixed,9);ab.forEach(function(id){if(bench.length<7&&bench.indexOf(id)<0)bench.push(id);});}
-  return {xi:fixed,bench:bench,fm:L.fm,ment:L.ment||'bal',roles:(L.roles||[]).slice()};
+  return {xi:fixed,bench:bench,fm:L.fm,ment:L.ment||'bal',roles:(L.roles||[]).slice(),tac:tacOf(L)};
  }
  var fm=c.fm||'4-3-3',x=autoXI(c,fm);
- return {xi:x,bench:autoBench(c,x,7),fm:fm,ment:'bal'};
+ return {xi:x,bench:autoBench(c,x,7),fm:fm,ment:'bal',tac:clubTac(c)};
 }
 function teamR(c,lu,effsO){
- var sl=FORM[lu.fm],effs=effsO||lu.xi.map(function(id,i){return id?eff(G.players[id],sl[i],c):25;});
+ var sl=FORM[lu.fm],effs=effsO||lu.xi.map(function(id,i){return id?eff(G.players[id],sl[i],c,lu.roles&&lu.roles[i]):25;});
  var r=teamRatings(effs,sl,lu.roles);
  var t=c.tr||{att:0,mid:0,def:0};
  r.att+=t.att;r.mid+=t.mid;r.def+=t.def;
- if(lu.ment==='att'){r.att+=2.5;r.def-=3;}else if(lu.ment==='def'){r.att-=3;r.def+=3;}
+ applyTactics(r,c,lu);
  return r;
 }
 function pickWeighted(items,wf){
@@ -184,9 +183,9 @@ function liveStart(f){
 }
 function liveFinish(L,ht){
  var A=L.A,res;
- var changed=ht&&((ht.subs&&ht.subs.length)||(ht.fm&&ht.fm!==A.fh)||ht.ment||ht.roles);
+ var changed=ht&&((ht.subs&&ht.subs.length)||(ht.fm&&ht.fm!==A.fh)||ht.ment||ht.roles||ht.tac);
  if(!changed){res=A;mutateFrom(A.ev);}
- else{res=playMatch0(C(L.h),C(L.a),{ht:{A:A,us:1,subs:ht.subs,fm:ht.fm,ment:ht.ment,roles:ht.roles}});mutateFrom(A.ev.filter(function(e){return e.m<=45;}));}
+ else{res=playMatch0(C(L.h),C(L.a),{ht:{A:A,us:1,subs:ht.subs,fm:ht.fm,ment:ht.ment,roles:ht.roles,tac:ht.tac}});mutateFrom(A.ev.filter(function(e){return e.m<=45;}));}
  LIVEPRE={h:L.h,a:L.a,res:res};
  return res;
 }
@@ -206,7 +205,7 @@ function playMatch0(hc,ac,o){
  var hu=hc.id===G.user,au=ac.id===G.user;
  var HT=o.ht;
  var hl=lineupFor(hc,hu),al=lineupFor(ac,au);
- if(HT){hl={xi:HT.A.xh,bench:HT.A.bh,fm:HT.A.fh,ment:hl.ment,roles:hl.roles};al={xi:HT.A.xa,bench:HT.A.ba,fm:HT.A.fa,ment:al.ment,roles:al.roles};}
+ if(HT){hl={xi:HT.A.xh,bench:HT.A.bh,fm:HT.A.fh,ment:hl.ment,roles:hl.roles,tac:hl.tac};al={xi:HT.A.xa,bench:HT.A.ba,fm:HT.A.fa,ment:al.ment,roles:al.roles,tac:al.tac};}
  var neutral=o.neutral;
  var ev=HT?HT.A.ev.filter(function(e){return e.m<=45;}):[],rat={},mins={},state={};
  function side(c,lu,cl){
@@ -219,7 +218,7 @@ function playMatch0(hc,ac,o){
  function htSide(k,c,lu){
   var Ao=HT.A.S[k],us=c.id===G.user&&HT.us,on=[],ids={};
   Ao.on.forEach(function(x){if(x.from<=45){on.push({id:x.id,pos:x.pos,from:x.from,to:x.to>45?95:x.to,sub:x.sub,po:x.po,role:x.role,si:x.si});ids[x.id]=1;}});
-  var s={c:c,lu:{xi:lu.xi,bench:lu.bench,fm:lu.fm,ment:lu.ment,roles:lu.roles},on:on,bench:lu.bench.filter(function(id){return !ids[id];}),subs:0,out:{}};
+  var s={c:c,lu:{xi:lu.xi,bench:lu.bench,fm:lu.fm,ment:lu.ment,roles:lu.roles,tac:lu.tac},on:on,bench:lu.bench.filter(function(id){return !ids[id];}),subs:0,out:{}};
   on.forEach(function(x){if(x.sub)s.subs++;});
   var userSubs=0;
   if(us){
@@ -236,13 +235,14 @@ function playMatch0(hc,ac,o){
     s.lu.fm=HT.fm;s.lu.roles=[];
    }
    if(HT.ment)s.lu.ment=HT.ment;
+   if(HT.tac)s.lu.tac=HT.tac;
    if(HT.roles&&(!HT.fm||HT.fm===lu.fm))s.lu.roles=HT.roles.slice();
    on.forEach(function(x){if(x.to===95)x.role=s.lu.roles&&s.lu.roles[x.si];});
   }
   if(!userSubs)planSubs(s);
   return s;
  }
- function ht11(s){var sl=FORM[s.lu.fm],e=[],i;for(i=0;i<11;i++)e.push(null);s.on.forEach(function(x){if(x.to===95&&x.si!=null)e[x.si]=eff(G.players[x.id],sl[x.si],s.c);});return e;}
+ function ht11(s){var sl=FORM[s.lu.fm],e=[],i;for(i=0;i<11;i++)e.push(null);s.on.forEach(function(x){if(x.to===95&&x.si!=null)e[x.si]=eff(G.players[x.id],sl[x.si],s.c,x.role);});return e;}
  function planSubs(s){
   var on=s.on,bench=s.bench,c=s.c;
   var wants=[ri(55,68),ri(62,75),ri(70,82)];
@@ -259,8 +259,11 @@ function playMatch0(hc,ac,o){
  }
  var S=HT?{h:htSide('h',hc,hl),a:htSide('a',ac,al)}:{h:side(hc,hl),a:side(ac,al)};
  var hr=HT?teamR(hc,S.h.lu,ht11(S.h)):teamR(hc,hl),ar=HT?teamR(ac,S.a.lu,ht11(S.a)):teamR(ac,al);
+ var htac=hr.tac,atac=ar.tac;tacMatchup(hr,htac,atac);tacMatchup(ar,atac,htac);
+ var pace=(hr.pace||1)*(ar.pace||1);
  var lh=1.16*Math.exp((hr.att-ar.def)/31+(hr.mid-ar.mid)/90)*(neutral?1:1.1);
  var la=1.16*Math.exp((ar.att-hr.def)/31+(ar.mid-hr.mid)/90)*(neutral?1:0.92);
+ lh*=pace;la*=pace;
  if(HT){lh*=0.5;la*=0.5;}
  function onAt(s,m){return s.on.filter(function(x){return x.from<=m&&x.to>m;});}
  /* injuries */
@@ -282,8 +285,8 @@ function playMatch0(hc,ac,o){
  var redAt={h:null,a:null},sentOff={};
  var cardList=[];
  ['h','a'].forEach(function(k){
-  var n=poisson(HT?0.85:1.7);for(var q=0;q<n;q++)cardList.push({k:k,m:ri(HT?46:5,92),t:'Y'});
-  if(R()<(HT?0.015:0.03))cardList.push({k:k,m:ri(HT?46:10,90),t:'X'});
+  var n=poisson((HT?0.85:1.7)*((k==='h'?hr:ar).card||1));for(var q=0;q<n;q++)cardList.push({k:k,m:ri(HT?46:5,92),t:'Y'});
+  if(R()<(HT?0.015:0.03)*((k==='h'?hr:ar).card||1))cardList.push({k:k,m:ri(HT?46:10,90),t:'X'});
  });
  cardList.sort(function(x,y){return x.m-y.m;});
  var booked={};
@@ -339,7 +342,7 @@ function playMatch0(hc,ac,o){
  ev.forEach(function(e){if(e.t==='G'){rat[e.p]+=0.95;if(e.as&&rat[e.as]!=null)rat[e.as]+=0.55;}if(e.t==='R'&&rat[e.p]!=null)rat[e.p]-=1.3;if(e.t==='Y'&&rat[e.p]!=null)rat[e.p]-=0.25;});
  var motm=null,mb=0;
  Object.keys(rat).forEach(function(id){var v=clamp(rat[id],3.2,10),mn=mins[id];if(mn<20){rat[id]=clamp(6+(rat[id]-6)*0.5,5,8.5);}else rat[id]=v;if(rat[id]>mb&&mn>=45){mb=rat[id];motm=id;}});
- var out={h:hc.id,a:ac.id,gh:gh,ga:ga,ev:ev,rat:rat,mins:mins,xh:hl.xi,xa:al.xi,bh:hl.bench,ba:al.bench,fh:hl.fm,fa:al.fm,motm:motm,rh:hr,ra:ar,sh:S.h.on.map(function(x){return x.id;}),sa:S.a.on.map(function(x){return x.id;}),S:S,fm2:{h:S.h.lu.fm,a:S.a.lu.fm}};
+ var out={h:hc.id,a:ac.id,gh:gh,ga:ga,ev:ev,rat:rat,mins:mins,xh:hl.xi,xa:al.xi,bh:hl.bench,ba:al.bench,fh:hl.fm,fa:al.fm,motm:motm,rh:hr,ra:ar,sh:S.h.on.map(function(x){return x.id;}),sa:S.a.on.map(function(x){return x.id;}),S:S,fm2:{h:S.h.lu.fm,a:S.a.lu.fm},tc2:{h:tacOf(S.h.lu),a:tacOf(S.a.lu)},fat:{h:hr.fat||0,a:ar.fat||0}};
  return out;
 }
 function pickInj(){
@@ -360,8 +363,9 @@ function applyMatch(res,comp,o){
   ids.forEach(function(id){
    var p=G.players[id];if(!p)return;var mn=res.mins[id]||0;var isStart=start.indexOf(id)>=0;
    p.s.m++;p.mn=(p.mn||0)+mn;
-   p.fit=clamp(p.fit-(isStart?(10+ (p.age>=31?5:0)+(100-(p.fit))*0.05):(mn>5?4:1)),12,100);
+   p.fit=clamp(p.fit-(isStart?(10+ (p.age>=31?5:0)+(100-(p.fit))*0.05+(res.fat?res.fat[k]||0:0)):(mn>5?4:1)),12,100);
    var r=res.rat[id];p.rh=(p.rh||[]);p.rh.push(r);if(p.rh.length>5)p.rh.shift();
+   if(mn>=20&&r){p.s.rs=(p.s.rs||0)+r;p.s.rn=(p.s.rn||0)+1;}
    var avg=p.rh.reduce(function(a,b){return a+b;},0)/p.rh.length;
    p.form=clamp((avg-6.5)*3.4,-9,9);
    p.chem=Math.min(100,(p.chem||50)+(isStart?2.0:1.0));
@@ -385,6 +389,8 @@ function applyMatch(res,comp,o){
   c.form.push(w);if(c.form.length>8)c.form.shift();
   var streak=0;for(var i=c.form.length-1;i>=0;i--){if(c.form[i]<0)streak++;else break;}
   c.tc=clamp(c.tc+(w>0?1.8:w<0?-2.4:0)-(streak>=3?2.5:0),5,100);
+  var kk=c===hc?'h':'a',fm=res.fm2?res.fm2[kk]:(kk==='h'?res.fh:res.fa);
+  learnTactics(c,fm,res.tc2?res.tc2[kk]:null,c.id===G.user&&G.train&&G.train.focus==='tac'?1.6:1);
  });
  if(comp==='lg')tableAdd(hc.lg,hc.id,ac.id,res.gh,res.ga,1);
 }
@@ -450,7 +456,7 @@ function knock(h,a,neutral){
 var WK={};
 function stepWeek(userMatch){
  var w=G.week+1;
- if(w>46)return endSeason();
+ if(w>46)return seeded('end',endSeason);
  G.week=w;
  var rep=[];
  var ml=matchesForWeek(w);
@@ -552,15 +558,17 @@ function weeklyUser(){
  /* income */
 
  /* monthly growth */
- if(G.week%4===0){seeded('grow',function(){Object.keys(G.players).forEach(function(id){growMonth(G.players[id]);});});}
+ /* each player gets their own seeded draw: one extra local player can no longer shift every other player's growth */
+ if(G.week%4===0){Object.keys(G.players).forEach(function(id){seeded('grow|'+id,function(){growMonth(G.players[id]);});});}
  if(G.week%4===0){Object.keys(G.players).forEach(function(id){var p=G.players[id];p.val=calcVal(p);});}
  if(G.cool>0)G.cool--;
  scoutTick();
 }
 function annualGrowth(p,cl){
  var dev=p.dev,age=p.age,gap=p.pot-p.ovr,g;
- if(age<=21)g=gap*0.30*dev;else if(age<=24)g=gap*0.2*dev;else if(age<=27)g=gap*0.1*dev-0.1;
- else if(age<=29)g=-0.2-(age-28)*0.2;else if(age===30)g=-0.9;else if(age===31)g=-1.3;else if(age===32)g=-1.9;else g=-2.4-(age-33)*0.3;
+ /* players keep improving towards their potential until 29; decline starts at 30 */
+ if(age<=21)g=gap*0.30*dev;else if(age<=24)g=gap*0.2*dev;else if(age<=27)g=gap*0.14*dev;
+ else if(age<=29)g=gap>0?gap*0.1*dev:-0.1;else if(age===30)g=-0.9;else if(age===31)g=-1.3;else if(age===32)g=-1.9;else g=-2.4-(age-33)*0.3;
  if(p.pos==='GK'&&age>=30)g*=0.6;
  if(g>0){
   var mul=1;
@@ -578,7 +586,7 @@ function growMonth(p){
  var g=annualGrowth(p,cl)/11.5+gauss()*0.12;
  if(p.age<=22&&R()<0.012)g+=ri(1,3);
  p.ovr=clamp(p.ovr+g,25,p.age<=23?Math.max(p.pot,p.ovr):Math.max(p.pot,p.ovr)+1);
- if(p.age<=24&&p.ovr>p.pot-0.4&&R()<0.15)p.pot=Math.min(99,p.pot+R()*1.2);
+ if(p.age<=29&&p.ovr>p.pot-0.4&&R()<(p.age<=24?0.15:0.08))p.pot=Math.min(99,p.pot+R()*1.2);
  if(p.age<=23&&R()<0.04)p.pot=clamp(p.pot+gauss()*2.2,p.ovr,99);
  if(p.ovr>p.pot)p.pot=p.ovr;
 }

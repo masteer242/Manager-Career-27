@@ -33,7 +33,7 @@ function lvFm(k){return LV.ph>=2&&LV.res.fm2?LV.res.fm2[k]:(k==='h'?LV.A.fh:LV.A
 function lvTargets(mi){
  var b=LV.ball,out=[];
  ['h','a'].forEach(function(k){
-  var fm=lvFm(k),B=k==='h'?b.x:1-b.x,ment=LV.res.S[k].lu.ment,sh=ment==='att'?.035:ment==='def'?-.035:0;
+  var fm=lvFm(k),B=k==='h'?b.x:1-b.x,ment=LV.res.S[k].lu.ment,sh=ment==='vatt'?.06:ment==='att'?.035:ment==='def'?-.035:ment==='vdef'?-.06:0;
   lvOn(k,mi).forEach(function(x){
    var sl=lvSlot(fm,x.si==null?5:x.si);
    var xo=.045+sl.d*.5+(B-.5)*.32*(.2+.8*sl.d)+sh*sl.d;
@@ -155,7 +155,7 @@ function lvHTHtml(){
   return '<tr class="cl '+(hs.sel===q.id?'sel':'')+'" data-a="lvsel" data-id="'+q.id+'"><td>'+pb(q.pos)+'</td><td>'+esc(p.nm)+(booked[q.id]?' 🟨':'')+(pend?' <span class="g">▲ on</span>':'')+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td><td>'+(fmSame?'<select data-c="lvrole" data-i="'+si+'">'+roleKeys(sl[si]).map(function(rk){return '<option value="'+rk+'" '+((hs.roles[si]||roleKeys(sl[si])[0])===rk?'selected':'')+'>'+roleName(sl[si],rk)+'</option>';}).join('')+'</select>':'<span class="mut sm">—</span>')+'</td></tr>';}).join('');
  var bn=bench.map(function(id){var p=P(id);return '<tr class="cl" data-a="lvin" data-id="'+id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td></tr>';}).join('');
  return '<div class="card" style="text-align:left"><h3 style="margin:0 0 6px">Half time · team talk</h3>'+
-  '<div class="row wrap" style="margin-bottom:8px"><select data-c="lvfm">'+Object.keys(FORM).map(function(f){return '<option '+(f===hs.fm?'selected':'')+'>'+f+'</option>';}).join('')+'</select>'+seg2('x',hs.ment,[['def','Defensive'],['bal','Balanced'],['att','Attacking']]).replace(/data-a="seg2" data-k="x"/g,'data-a="lvment"')+'</div>'+
+  '<div class="row wrap" style="margin-bottom:8px"><select data-c="lvfm">'+Object.keys(FORM).map(function(f){return '<option value="'+f+'" '+(f===hs.fm?'selected':'')+'>'+f+'</option>';}).join('')+'</select>'+seg2('x',hs.ment,MENT).replace(/data-a="seg2" data-k="x"/g,'data-a="lvment"')+'</div>'+
   '<div class="grid g2"><div><b class="sm">On the pitch</b> <span class="mut sm">(click a player to take off)</span><table style="margin-top:4px">'+xi+'</table></div><div><b class="sm">Bench</b> <span class="mut sm">(substitutions left: '+left+')</span><table style="margin-top:4px">'+(bn||'<tr><td class="mut">Bench is empty</td></tr>')+'</table>'+
   (hs.subs.length?'<div style="margin-top:8px"><b class="sm">Planned</b>'+hs.subs.map(function(s,i){return '<div class="sm">'+esc(P(s.out).nm)+' ➜ '+esc(P(s.in).nm)+' <button class="btn sm" data-a="lvundo" data-i="'+i+'">✕</button></div>';}).join('')+'</div>':'')+'</div></div>'+
   '<div class="row" style="margin-top:10px"><span class="mut sm">'+(fmSame?'':'New shape: roles reset to default. ')+'Changes apply to the second half only.</span><span class="spacer"></span><button class="btn p" data-a="lv2nd">Second half ▶</button></div></div>';

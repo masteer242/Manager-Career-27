@@ -8,6 +8,15 @@ export const config = { path: "/api/db" };
 
 const CODE = /^[A-Z0-9]{5}$/;
 const REL = /^(_room|[^/\s]{1,40}\/[^/\s]{1,300})$/;
+// Week number a room document belongs to, from its key (null = always send). Lets a poll skip old weeks
+// (minT) instead of downloading every result of the whole career on every change.
+const keyWeek = (rel) => {
+  let m;
+  if ((m = /^r\/.*_(\d+)$/.exec(rel))) return +m[1];
+  if ((m = /^x\/tr_(\d+)_/.exec(rel))) return +m[1];
+  if ((m = /^x\/(\d+)_/.exec(rel))) return +m[1];
+  return null;
+};
 const json = (o, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -35,6 +44,11 @@ export default async (req) => {
       await Promise.all(
         blobs
           .filter((x) => !x.key.endsWith("/_ver"))
+          .filter((x) => {
+            if (typeof b.minT !== "number") return true;
+            const t = keyWeek(x.key.slice(6));
+            return t == null || t >= b.minT;
+          })
           .map(async (x) => {
             const v = await store.get(x.key, { type: "json" });
             if (v != null) out[x.key.slice(6)] = v;

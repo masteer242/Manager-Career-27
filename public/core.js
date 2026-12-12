@@ -14,6 +14,15 @@ function withSeed(key,fn){var o=R;R=mulberry32(hash(key));try{return fn();}final
 function quiet(fn){var o=R;R=Math.random;try{return fn();}finally{R=o;}}
 function tAbs(){return (G.year-2026)*47+G.week;}
 function seeded(key,fn){if(typeof MP!=='undefined'&&MP.on&&G.mp)return withSeed(G.mp.seed+'|'+tAbs()+'|'+key,fn);return fn();}
+/* online rooms: players/scouts that exist only in this manager's world (own youth intake, scouted wonderkids,
+   scouts) get ids from a separate local range and never touch the shared random stream, so the ids and draws of
+   everything shared (computer clubs' youth, regens) stay identical in every friend's world */
+var LOCALIDS=0;
+function localIds(fn){
+ if(LOCALIDS||typeof MP==='undefined'||!MP.on||!G||!G.mp)return fn();
+ var s=G.pid;G.pid=G.mp.lpid||900000000;LOCALIDS=1;
+ try{return quiet(fn);}finally{LOCALIDS=0;G.mp.lpid=G.pid;G.pid=s;}
+}
 function hash(s){var h=2166136261;s=String(s);for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function fmtM(m){if(m>=1000)return '£'+(m/1000).toFixed(2)+'bn';if(m>=100)return '£'+Math.round(m)+'m';if(m>=10)return '£'+m.toFixed(1)+'m';if(m>=1)return '£'+m.toFixed(2)+'m';return '£'+Math.round(m*1000)+'k';}
 function fmtK(k){return k>=1000?'£'+(k/1000).toFixed(2)+'m':'£'+Math.round(k)+'k';}
@@ -30,7 +39,20 @@ var FORM={
 '4-1-4-1':['GK','LB','CB','CB','RB','CDM','LW','CM','CM','RW','ST'],
 '5-3-2':['GK','LB','CB','CB','CB','RB','CM','CM','CM','ST','ST'],
 '3-4-3':['GK','CB','CB','CB','LB','CM','CM','RB','LW','ST','RW'],
-'4-3-2-1':['GK','LB','CB','CB','RB','CM','CDM','CM','CAM','CAM','ST']};
+'4-3-2-1':['GK','LB','CB','CB','RB','CM','CDM','CM','CAM','CAM','ST'],
+'4-3-3 (holding)':['GK','LB','CB','CB','RB','CM','CDM','CM','LW','ST','RW'],
+'4-4-2 (diamond)':['GK','LB','CB','CB','RB','CDM','CM','CM','CAM','ST','ST'],
+'4-4-1-1':['GK','LB','CB','CB','RB','LW','CM','CM','RW','CAM','ST'],
+'4-5-1':['GK','LB','CB','CB','RB','LW','CM','CDM','CM','RW','ST'],
+'4-2-2-2':['GK','LB','CB','CB','RB','CDM','CDM','CAM','CAM','ST','ST'],
+'4-3-1-2':['GK','LB','CB','CB','RB','CM','CDM','CM','CAM','ST','ST'],
+'4-2-4':['GK','LB','CB','CB','RB','CM','CM','LW','ST','ST','RW'],
+'3-4-2-1':['GK','CB','CB','CB','LB','CM','CM','RB','CAM','CAM','ST'],
+'3-4-1-2':['GK','CB','CB','CB','LB','CM','CM','RB','CAM','ST','ST'],
+'3-1-4-2':['GK','CB','CB','CB','CDM','LB','CM','CM','RB','ST','ST'],
+'5-4-1':['GK','LB','CB','CB','CB','RB','LW','CM','CM','RW','ST'],
+'5-2-3':['GK','LB','CB','CB','CB','RB','CM','CM','LW','ST','RW'],
+'5-2-1-2':['GK','LB','CB','CB','CB','RB','CDM','CDM','CAM','ST','ST']};
 var PEN={GK:{GK:0},
 CB:{CB:0,CDM:5,LB:7,RB:7,CM:12},LB:{LB:0,RB:4,CB:6,LW:6,CDM:9,CM:11},RB:{RB:0,LB:4,CB:6,RW:6,CDM:9,CM:11},
 CDM:{CDM:0,CM:3,CB:5,CAM:8,LB:10,RB:10},CM:{CM:0,CDM:2,CAM:3,LW:7,RW:7,LB:12,RB:12},
@@ -105,6 +127,7 @@ function genSquad(c,l){
  var np=(l.t===1&&c.rep>55)?3:2;
  for(var k=0;k<np;k++){var o=genProspect(base,c.rep,l.pool,l.id);o.club=c.id;var p=mkP(o);c.sq.push(p.id);}
  if(R()<0.35){var o2=genProspect(base+2,c.rep,l.pool,l.id,17,19);o2.club=c.id;c.sq.push(mkP(o2).id);}
+ if(typeof applyTenure==='function')applyTenure(c);   /* chemistry from years at the club, realistic contracts (tenure.js) */
 }
 function sumVal(c){return squad(c).reduce(function(a,p){return a+p.val;},0);}
 function sumWage(c){return squad(c).reduce(function(a,p){return a+p.wage;},0);}
@@ -113,6 +136,8 @@ function initFinance(c){
  c.sv=sv;c.tb=Math.max(0.8,sv*0.14);c.wb=Math.max(5,sw*1.07);c.ops=1.5+Math.min(25,sv*0.012);c.rev=8+sv*0.07;
  var r=c.rep;c.st={coach:clamp(Math.round(r/25+gauss()*0.6),1,5),physio:clamp(Math.round(r/25+gauss()*0.6),1,5),asst:clamp(Math.round(r/25+gauss()*0.6),1,5),ych:clamp(Math.round(r/26+gauss()*0.7),1,5),scouts:[],legends:[]};
  c.fac={tr:clamp(Math.round(r/22),1,5),yo:clamp(Math.round(r/22),1,5)};
+ var inf=(typeof CLUB_INFRA!=='undefined')&&CLUB_INFRA[c.raw];   /* elite clubs: see data5.js */
+ if(inf){['coach','physio','asst','ych'].forEach(function(k){c.st[k]=Math.max(c.st[k],inf.st);});c.fac.tr=Math.max(c.fac.tr,inf.fac);c.fac.yo=Math.max(c.fac.yo,inf.fac);}
 }
 function buildWorld(){
  var seen={};
@@ -133,8 +158,8 @@ function initials(nm){var w=nm.replace(/[()]/g,'').split(' ').filter(Boolean);if
 
 /* effective rating */
 function avail(p){return !p.inj&&!p.ban&&p.fit>=35&&!p.loan;}
-function eff(p,pos,c){
- var e=p.ovr-pen(p.pos,pos);
+function eff(p,pos,c,role){
+ var e=p.ovr-pen(p.pos,pos)+(role&&typeof roleAdj==='function'?roleAdj(p,pos,role):0);
  e+=(p.form||0)*0.22;
  e+=((p.chem==null?60:p.chem)-60)*0.04;
  e+=((p.mor==null?65:p.mor)-65)*0.035;
@@ -143,13 +168,13 @@ function eff(p,pos,c){
  return e;
 }
 var SLOTPRIO={GK:0,CB:1,ST:2,LB:3,RB:3,LW:4,RW:4,CM:5,CDM:5,CAM:6};
-function autoXI(c,fm,exclude){
+function autoXI(c,fm,exclude,roles){
  var pool=squad(c).filter(function(p){return avail(p)&&!(exclude&&exclude[p.id]);});
  var slots=FORM[fm],used={},res=new Array(11);
  var order=slots.map(function(s,i){return i;}).sort(function(a,b){return SLOTPRIO[slots[a]]-SLOTPRIO[slots[b]];});
  order.forEach(function(i){
   var pos=slots[i],best=null,bv=-999;
-  for(var k=0;k<pool.length;k++){var p=pool[k];if(used[p.id])continue;var v=eff(p,pos,c);if(v>bv){bv=v;best=p;}}
+  for(var k=0;k<pool.length;k++){var p=pool[k];if(used[p.id])continue;var v=eff(p,pos,c,roles&&roles[i]);if(v>bv){bv=v;best=p;}}
   if(best){used[best.id]=1;res[i]=best.id;}
  });
  for(var i2=0;i2<11;i2++){if(!res[i2]){var any=squad(c).filter(function(p){return !used[p.id]&&!p.inj&&!p.loan;}).sort(function(a,b){return b.ovr-a.ovr;})[0];if(any){used[any.id]=1;res[i2]=any.id;}else{res[i2]=null;}}}
