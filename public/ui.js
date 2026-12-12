@@ -415,7 +415,7 @@ function kickoff(){
  advancing=true;
  stepGated(function(){
   /* league match day: watched live on the 2D pitch, with the other games in the scores bar (matchday.js) */
-  if(live){advancing=false;var ok=false;try{ok=mdStart();}catch(e){console.error(e);MDPRE=null;LIVEPRE=null;}if(ok)return;advancing=true;}
+  if(live){var ok=false;try{ok=mdStart();}catch(e){console.error(e);MDPRE=null;LIVEPRE=null;}if(ok)return;}
   setTimeout(function(){
    var out;try{out=stepWeek();}catch(e){console.error(e);toast('Error: '+e.message);advancing=false;render();return;}
    advancing=false;

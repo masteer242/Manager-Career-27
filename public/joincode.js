@@ -320,7 +320,7 @@ MP.force=function(){
 /* a friend whose game is open presses Continue by itself when the host forces the week */
 MP.checkForce=function(){
  var F=MP.room&&MP.room.force;if(!F||!G||!G.mp||!MP.on||G.over)return;
- if(tAbs()+1>F.t||MP.wait||advancing)return;
+ if(tAbs()+1>F.t||MP.wait||advancing||(typeof MD!=='undefined'&&MD))return;   /* not in the middle of a live match day */
  if(F.at<(G.mp.joinedAt||0))return;
  if(UI.mq&&UI.mq.length){UI.mq=[];}
  closeModal();toast('The host moved the week on');
