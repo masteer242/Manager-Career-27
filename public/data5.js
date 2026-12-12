@@ -1,0 +1,130 @@
+/* ============ DATA 5: squad corrections, Dec 2026 (applied after data4.js) ============
+   1. Removes stale copies of players who appear at two clubs (the real club, checked against Dec 2026 news, keeps him).
+   2. Re-rates namesakes that the Golviva sync gave a star's rating (e.g. a 22-year-old "Mohamed Salah" at Casa Pia rated 88).
+   3. Replaces out-of-date Celtic and Rangers squads and adds a real squad for OH Leuven.
+   4. Brings 2026-27 league membership up to date for Turkey, Scotland and Belgium.
+   5. Splits Portuguese "Nacional" from Uruguayan "Nacional" (they were sharing one squad).
+   6. Moves the Alaves squad back to Alaves (the sync had put "Deportivo Alaves" under Deportivo) and gives Deportivo
+      de La Coruna its real 2026-27 squad.
+   Row format is the same as data.js: "Name,age,POS,ovr,pot,flags". Edit freely. */
+(function(){
+ function L(id){for(var i=0;i<LEAGUES.length;i++)if(LEAGUES[i].id===id)return LEAGUES[i];}
+ function rows(c){return (STARS[c]||'').split(';').filter(Boolean);}
+ function save(c,a){STARS[c]=a.join(';');}
+ function swap(id,outs,ins){var l=L(id);if(!l)return;var a=l.cl.split(',').filter(function(x){return outs.indexOf(x)<0;});ins.forEach(function(x){if(a.indexOf(x)<0)a.push(x);});l.cl=a.join(',');}
+
+ /* ---- 5. Nacional (Portugal) gets its own key ---- */
+ if(STARS['Nacional']){STARS['CD Nacional']=STARS['Nacional'];delete STARS['Nacional'];}
+ (function(){var l=L('POR1');l.cl=l.cl.split(',').map(function(x){return x==='Nacional'?'CD Nacional':x;}).join(',');})();
+
+ /* ---- 6. Alaves / Deportivo mix-up ---- */
+ STARS['Alaves']=STARS['Deportivo'];
+ STARS['Deportivo']=[ /* 2026-27 squad after promotion: Wikipedia + summer 2026 signings (Roman, Gimenez, Casado, Aubameyang, Adama...) */
+  'Leo Roman,26,GK,75,77,','Alvaro Fernandez,28,GK,71,72,','German Parreno,33,GK,69,69,',
+  'Adria Altimira,25,RB,73,75,','Ximo Navarro,36,RB,70,70,','Jose Maria Gimenez,31,CB,79,79,K','Lucas Noubi,22,CB,73,78,',
+  'Miguel Loureiro,30,CB,72,72,','Bright Ede,19,CB,68,79,','Angelino,29,LB,76,76,','Giacomo Quagliata,26,LB,73,74,',
+  'Marc Casado,23,CDM,78,82,','Lorenzo Amatucci,22,CM,72,78,','Diego Villares,30,CM,74,74,L','Riki Rodriguez,28,CM,73,73,',
+  'Mario Soriano,24,CAM,76,79,','Jonathan Asp Jensen,20,CAM,70,79,','Noe Carrillo,20,CM,66,75,',
+  'Yeremay Hernandez,24,LW,78,83,','Luismi Cruz,25,RW,74,76,','David Mella,21,RW,72,79,','Adama Traore,30,RW,76,76,',
+  'Pierre-Emerick Aubameyang,37,ST,76,76,','Zakaria Eddahchouri,26,ST,72,73,','Bil Nsongo,22,ST,70,77,'
+ ].join(';');
+
+ /* ---- 4. 2026-27 league membership ---- */
+ swap('TUR1',['Antalyaspor','Kayserispor','Bodrum'],['Erzurumspor','Amedspor','Corum']);
+ swap('SCO1',['Livingston'],['St Johnstone']);
+ swap('BEL1',['Dender'],['Zulte Waregem','Kortrijk','Beveren','La Louviere','Lommel']);
+
+ /* ---- 1. stale copies (player has since moved; his real club keeps him) ---- */
+ var REMOVE={
+  'Barcelona':['Marc-Andre ter Stegen','Dro Fernandez'],   /* ter Stegen on loan at Ajax, Dro sold to PSG (Jan 2026) */
+  'Al-Hilal':['Joao Cancelo'],                              /* joined Barcelona permanently, Aug 2026 */
+  'Al-Ittihad':["N'Golo Kante",'Fabinho'],                  /* Kante -> Fenerbahce, Fabinho -> Trabzonspor */
+  'Al-Ahli':['Franck Kessie'],                              /* back at Atalanta, Aug 2026 */
+  'Lazio':['Ivan Provedel'],                                /* joined Inter, Jul 2026 */
+  'Juventus':['Vasilije Adzic'],                            /* on loan at Sassuolo */
+  'Brentford':['Mark Flekken'],                             /* at Leverkusen */
+  'Flamengo':['Wesley'],                                    /* at Roma */
+  'Venezia':['Toni Fernandez']
+ };
+ Object.keys(REMOVE).forEach(function(c){save(c,rows(c).filter(function(r){return REMOVE[c].indexOf(r.split(',')[0])<0;}));});
+
+ /* ---- 2. namesakes: set explicitly, or re-rate from the rest of their club ---- */
+ var SET={ /* club|name : [newName, age, pos, ovr, pot, flags] */
+  'Fenerbahce|Ederson':['Ederson',33,'GK',79,79,''],
+  'Genoa|Vitinha':['Vitinha',26,'ST',75,76,''],
+  'Portsmouth|Jacob Murphy':['Josh Murphy',31,'LW',71,71,''],
+  'Lazio|Lorenzo Pellegrini':['Luca Pellegrini',27,'LB',75,75,''],
+  'Inter Miami|Luis Suarez':['Luis Suarez',39,'ST',75,75,'K'],
+  'Man City|Allan':['Allan',22,'CM',68,76,'A'],
+  'Atletico Madrid|David Martinez':['David Martinez',22,'RW',68,75,''],
+  'Barcelona|Toni Fernandez':['Toni Fernandez',18,'ST',64,82,'A']
+ };
+ var RERATE={ /* club : names whose rating was copied from a more famous namesake */
+  'Porto':['Mateus Fernandes'],'Bolton':['Xavi Simons','Ben Davies'],'Cardiff':['Andrew Robertson'],
+  'Lorient':['Boubacar Kamara','Ferland Mendy','Manu Kone'],'Arouca':['Costinha','Juanlu Sanchez'],
+  'Famalicao':['Gonzalo Garcia'],'Eintracht Frankfurt':['Nathan Collins'],'Stoke City':['Brennan Johnson'],
+  'Alaves':['Alvaro Rodriguez','Ayoze Perez'],'Go Ahead Eagles':['Daniel James'],'Royal Antwerp':['Malick Fofana'],
+  'Bristol City':['Dan Ballard'],'Sheffield United':['Brahim Diaz'],'Levante':['Toni Fernandez','Isaac Romero','Nehuen Perez'],
+  'Torino':['Giuliano Simeone'],'Villarreal':['Cristian Romero'],'Rizespor':['Youssouf Fofana'],
+  'Casa Pia':['Fabio Silva','Mohamed Salah','Angel Gomes'],'Maritimo':['Fabio Silva'],'Racing Santander':['Ibrahim Maza'],
+  'Gil Vicente':['Afonso Moreira'],'Getafe':['Aleix Garcia'],'Rayo Vallecano':['Aleix Garcia'],
+  'Venezia':['Amir Rrahmani','Angel Gomes'],'CD Nacional':['Rafa Marin'],'Charleroi':['Manu Kone'],
+  'Elche':['Robert Sanchez'],'Estoril':['Robert Sanchez'],'PSV':['Nacho Fernandez'],'KAA Gent':['Tomas Araujo'],
+  'Mainz 05':['Diogo Costa'],'Eyupspor':['Diogo Costa'],'Paris FC':['Rabbi Matondo','Hamed Traore'],
+  'SC Freiburg':['Baris Alper Yilmaz'],'Willem II':['Thomas Muller'],'Elversberg':['Frank Onyeka'],
+  'Trabzonspor':['Sergej Milinkovic-Savic'],'Academico Viseu':['Paulinho']
+ };
+ Object.keys(STARS).forEach(function(c){
+  var a=rows(c),bad=RERATE[c]||[],changed=false;
+  var others=a.map(function(r){return r.split(',');}).filter(function(p){return bad.indexOf(p[0])<0;}).map(function(p){return +p[3];}).sort(function(x,y){return x-y;});
+  var med=others.length?others[Math.floor(others.length/2)]:70;
+  a=a.map(function(r){
+   var p=r.split(','),k=c+'|'+p[0];
+   if(SET[k]){changed=true;return SET[k].join(',');}
+   if(bad.indexOf(p[0])>=0){
+    changed=true;var age=+p[1];
+    var ov=Math.round(med-1-(age<=19?5:age<=21?3:age>=33?2:0));
+    var gap=age<=19?9:age<=21?6:age<=23?4:age<=26?1:0;
+    p[3]=String(ov);p[4]=String(ov+gap);if(p.length<6)p[5]='';
+    return p.join(',');
+   }
+   return r;
+  });
+  if(changed)save(c,a);
+ });
+
+ /* ---- 3. squads that were out of date or missing ---- */
+ STARS['Celtic']=[ /* Wikipedia first-team list, Sep 2026; Maeda, Engels, Hatate, Kuhn, Iheanacho gone */
+  'Viljami Sinisalo,25,GK,74,77,','Sam Johnstone,33,GK,74,74,','Ross Doohan,28,GK,66,67,',
+  'Alistair Johnston,28,RB,76,76,','Anthony Ralston,27,RB,70,70,','Colby Donovan,19,RB,64,74,',
+  'Cameron Carter-Vickers,28,CB,77,77,','Auston Trusty,28,CB,75,75,','Liam Scales,28,CB,74,74,','Dane Murray,23,CB,66,72,',
+  'Kieran Tierney,29,LB,75,75,','Jordan Lotomba,28,LB,72,72,',
+  'Callum McGregor,33,CM,77,77,LK','Benjamin Nygren,25,CAM,76,77,','Luke McCowan,28,CM,73,73,','Oliver Sorensen,21,CM,72,79,',
+  'Mika Baur,22,CM,72,78,','Landon Emenalo,20,CDM,68,78,','Alex Oxlade-Chamberlain,33,CM,72,72,',
+  'Jota,27,RW,77,77,','Yang Hyun-jun,24,RW,73,76,','Sebastian Tounekti,24,LW,73,77,','James Forrest,35,RW,70,70,L',
+  'Haissem Hassan,24,RW,73,76,','Kasper Hogh,25,ST,75,78,','Camilo Duran,24,ST,73,77,','Callum Osmand,20,ST,65,74,','Shim Mheuka,18,LW,64,77,'
+ ].join(';');
+ STARS['Rangers']=[ /* Wikipedia first-team list, Sep 2026; Tavernier, Butland, Igamane, Aasgaard, Barron gone */
+  'Ivor Pandur,26,GK,74,77,','Liam Kelly,30,GK,68,68,',
+  'Ross McCrorie,28,RB,72,72,','Dujon Sterling,26,RB,71,72,','Kosta Nedeljkovic,20,RB,70,78,',
+  'Ben Godfrey,28,CB,73,73,','John Souttar,30,CB,72,72,','Emmanuel Fernandez,24,CB,72,76,','Olwethu Makhanya,22,CB,69,75,','Clinton Nsiala,22,CB,68,74,',
+  'James Penrice,27,LB,71,72,','Tuur Rommens,23,LB,70,74,',
+  'Nicolas Raskin,25,CM,75,77,','Dan Neil,24,CM,73,76,','Jose Cifuentes,27,CM,73,73,','Cammy Devlin,28,CDM,72,72,',
+  'Vanja Dragojevic,21,CDM,70,77,','Tochi Chukwuani,23,CM,71,75,','Findlay Curtis,20,LW,66,75,',
+  'Djeidi Gassama,23,LW,74,77,','Daisuke Yokota,26,RW,73,74,','Kim Min-su,20,LW,70,78,','Badredine Bouanani,21,RW,71,77,','Ross McCausland,23,RW,67,71,',
+  'Lawrence Shankland,31,ST,73,73,K','Youssef Chermiti,22,ST,73,77,','Bojan Miovski,27,ST,72,72,','Kevin Kelsy,21,ST,70,77,','Ryan Naderi,23,ST,69,74,'
+ ].join(';');
+ STARS['OH Leuven']=[ /* Wikipedia first-team list, Sep 2026 */
+  'Dani van den Heuvel,23,GK,70,75,','Kiany Vroman,20,GK,62,72,',
+  'Noe Dussenne,34,CB,70,70,K','Jamie Lawrence,23,CB,70,74,','Viktor Damjanic,22,CB,67,73,',
+  'Birger Verstraete,32,CDM,71,71,','Wouter George,21,CM,70,77,','Emmanuel Addai,25,CM,71,73,','Siebe Schrijvers,30,CAM,71,71,',
+  'Thibaud Verlinden,27,LW,71,72,','Henok Teklab,23,RW,70,74,','William Balikwisha,27,RW,71,71,',
+  'Shin Yamada,26,ST,71,72,','Chukwubuikem Ikwuemesi,24,ST,70,73,','Robin Mirisola,22,ST,69,75,','Abdoul Karim Traore,20,ST,67,75,','Kyan Vaesen,25,ST,68,71,'
+ ].join(';');
+
+ /* ---- ages corrected for the Spurs academy pair ---- */
+ save('Tottenham',rows('Tottenham').map(function(r){var p=r.split(',');
+  if(p[0]==='Luca Williams-Barnett'){p[1]='17';p[2]='LW';}
+  if(p[0]==='Junai Byfield'){p[0]="Jun'ai Byfield";p[1]='18';}
+  return p.join(',');}));
+})();

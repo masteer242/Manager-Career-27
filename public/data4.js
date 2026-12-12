@@ -2,8 +2,8 @@
    name: [overall, potential]. Edit freely. */
 (function(){
 var YOUNG={
-'Max Dowman':[72,91],'Myles Lewis-Skelly':[80,88],'Ethan Nwaneri':[79,89],
-'Archie Gray':[80,89],'Lucas Bergvall':[80,89],'Luca Williams-Barnett':[72,87],'Mikey Moore':[78,87],'Alfie Devine':[72,83],'Jamie Donley':[72,82],'Mathys Tel':[78,87],
+'Max Dowman':[75,92],'Myles Lewis-Skelly':[80,88],'Ethan Nwaneri':[79,89],
+'Archie Gray':[80,89],'Lucas Bergvall':[80,89],'Luca Williams-Barnett':[71,89],'Wilson Odobert':[78,85],'Junai Byfield':[68,86],'Mikey Moore':[78,87],'Alfie Devine':[72,83],'Jamie Donley':[72,82],'Mathys Tel':[78,87],
 'Rio Ngumoha':[76,90],'Giovanni Leoni':[76,85],'Trey Nyoni':[70,84],'Kobbie Mainoo':[82,89],
 'Estevao':[82,92],'Geovany Quenda':[79,89],'Jorrel Hato':[79,87],'Josh Acheampong':[77,86],
 'Pau Cubarsi':[84,92],'Marc Bernal':[77,88],'Dro Fernandez':[70,86],'Xavi Espart':[76,85],
