@@ -398,10 +398,11 @@ function applyMatch(res,comp,o){
    p.lastR=r;
    if(p.ban>0&&false){}
   });
-  /* match involvement (p.inv, 0-1) drives monthly growth: starters 1, used subs 0.75, unused bench 0.45, left out 0 */
+  /* match involvement (p.inv, 0-1) drives monthly growth: starters 1, used subs 0.75, unused bench 0.45, reserves 0.3 (0.15 over 23) */
   var used={},bn={};ids.forEach(function(id){used[id]=1;});((k==='h'?res.bh:res.ba)||[]).forEach(function(id){bn[id]=1;});
   if(c.sq)c.sq.forEach(function(id){var p=G.players[id];if(!p||p.loan)return;
-   var v=start.indexOf(id)>=0?1:used[id]?0.75:bn[id]?0.45:0;
+   /* left out of the matchday squad: reserve-team football, worth about a third of a start for 23 and under */
+   var v=start.indexOf(id)>=0?1:used[id]?0.75:bn[id]?0.45:(p.age<=23?0.3:0.15);
    p.inv=(p.inv==null?0.5:p.inv)*0.88+v*0.12;
   });
  });
@@ -590,18 +591,18 @@ function annualGrowth(p,cl){
  if(g>0){
   var mul=1;
   /* playing time: regular starters grow fastest, bench players a bit slower but still clearly, players left out of matchday squads slowest */
-  var inv=p.loan?0.85:(p.inv==null?0.5:p.inv);
+  var inv=p.inv==null?0.5:p.inv;   /* loanees: set by their games at the loan club (loans.js) */
   mul*=age<=22?0.6+0.65*inv:0.8+0.25*inv;
   var train=1;
   if(cl&&cl.id===G.user&&G.train){train=G.train.gmul*(0.92+cl.st.coach*0.04)*(G.train.indiv&&G.train.indiv.indexOf(p.id)>=0?1.25:1);if(G.train.yth>1&&age<=21)train*=G.train.yth;if(typeof academyGrowthMul==='function')train*=academyGrowthMul(p,cl);train*=1+(cl.st.legends.length?0.03:0);}
   else if(cl){train=0.92+cl.st.coach*0.04;}
-  if(p.loan)mul*=1.15;
   g*=mul*train;
  }else{g*=1-(cl&&cl.st.physio?(cl.st.physio-1)*0.04:0);}
  return g;
 }
 function growMonth(p){
  var cl=p.club?G.clubs[p.club]:null;
+ if(p.loan&&G.clubs[p.loan])cl=G.clubs[p.loan];   /* on loan: trained by the loan club's coaches */
  var g=annualGrowth(p,cl)/11.5+gauss()*0.12;
  if(p.age<=22&&R()<0.012)g+=ri(1,3);
  p.ovr=clamp(p.ovr+g,25,p.age<=23?Math.max(p.pot,p.ovr):Math.max(p.pot,p.ovr)+1);

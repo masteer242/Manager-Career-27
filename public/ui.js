@@ -267,7 +267,7 @@ SCR.transfers=function(){
  else if(tab==='short'){h+='<div class="card" style="padding:6px">'+(G.shortlist.length?playerTable(G.shortlist.map(P).filter(Boolean)):'<div class="mut" style="padding:10px">Shortlist is empty. Open a player and press "Shortlist".</div>')+'</div>';}
  else if(tab==='free'){var fa=G.fa.map(P).filter(function(p){return p&&(!p.un||G.know[p.id]);}).sort(function(a,b){return b.ovr-a.ovr;}).slice(0,50);h+='<div class="card" style="padding:6px">'+playerTable(fa)+'</div>';}
  else if(tab==='bids'){var ms=G.inbox.filter(function(m){return m.type==='bid';}).slice(0,20);h+=ms.length?ms.map(function(m){return '<div class="msg '+(m.done?'done':'')+'"><b>'+esc(m.title)+'</b><div class="sm">'+esc(m.body)+'</div>'+(!m.done?'<div class="row" style="margin-top:6px"><button class="btn p sm" data-a="bid" data-m="'+m.id+'" data-v="accept">Accept '+fmtM(m.data.fee)+'</button><button class="btn sm" data-a="bid" data-m="'+m.id+'" data-v="counter">Ask +20%</button><button class="btn d sm" data-a="bid" data-m="'+m.id+'" data-v="reject">Reject</button></div>':'<div class="sm mut">'+esc(m.choice||'')+'</div>')+'</div>';}).join(''):'<div class="mut">No offers yet. List players for sale to attract bids.</div>';}
- else{var sq=squad(c).sort(function(a,b){return b.val-a.val;});h+='<div class="card" style="padding:6px"><table><tr><th>Pos</th><th>Name</th><th>Age</th><th>OVR</th><th>Value</th><th>Wage</th><th>Con.</th><th></th></tr>'+sq.map(function(p){return '<tr><td>'+pb(p.pos)+'</td><td><a href="#" data-a="pl" data-id="'+p.id+'">'+esc(p.nm)+'</a></td><td>'+p.age+'</td><td>'+ob(p.ovr)+'</td><td>'+fmtM(p.val)+'</td><td>'+fmtK(p.wage)+'</td><td>'+p.con+'y</td><td>'+(p.fl.indexOf('L')>=0||p.fl.indexOf('R')>=0?'<span class="mut sm">Untouchable</span>':'<button class="btn sm" data-a="list" data-id="'+p.id+'">'+(p.listed?'Unlist':'List for sale')+'</button>')+(p.loan?' <button class="btn sm" data-a="recall" data-id="'+p.id+'">Recall (loan: '+esc(C(p.loan).nm)+')</button>':p.age<=23?' <button class="btn sm" data-a="loanopen" data-id="'+p.id+'">Loan out</button>':'')+'</td></tr>';}).join('')+'</table></div>';}
+ else{var sq=squad(c).sort(function(a,b){return b.val-a.val;});h+='<div class="card" style="padding:6px"><table><tr><th>Pos</th><th>Name</th><th>Age</th><th>OVR</th><th>Value</th><th>Wage</th><th>Con.</th><th></th></tr>'+sq.map(function(p){return '<tr><td>'+pb(p.pos)+'</td><td><a href="#" data-a="pl" data-id="'+p.id+'">'+esc(p.nm)+'</a></td><td>'+p.age+'</td><td>'+ob(p.ovr)+'</td><td>'+fmtM(p.val)+'</td><td>'+fmtK(p.wage)+'</td><td>'+p.con+'y</td><td>'+(p.lo?'<span class="mut sm">On loan from '+esc(C(p.lo.c).nm)+'</span>':p.fl.indexOf('L')>=0||p.fl.indexOf('R')>=0?'<span class="mut sm">Untouchable</span>':'<button class="btn sm" data-a="list" data-id="'+p.id+'">'+(p.listed?'Unlist':'List for sale')+'</button>')+(p.loan?' <button class="btn sm" data-a="recall" data-id="'+p.id+'">Recall (loan: '+esc(C(p.loan).nm)+')</button>':p.lo?'':' <button class="btn sm" data-a="loanopen" data-id="'+p.id+'">Loan out</button>')+'</td></tr>';}).join('')+'</table></div>';}
  return h;
 };
 SCR.scouting=function(){
@@ -350,7 +350,11 @@ function plModal(id){
   h+='<div class="card"><h3>Interest in joining you</h3><div class="row"><b class="'+(it.ok?'g':'b')+'">'+(it.ok?'Interested':'Not interested')+'</b>'+bar(it.score)+'<span>'+it.score+'</span></div><div class="sm mut" style="margin-top:4px">'+it.reasons.map(esc).join(' · ')+'</div></div>';
   var fa=!p.club;
   h+='<div class="card"><h3>Make an offer</h3><div class="row wrap">'+(fa?'':'<label class="f">Fee (£m)<input id="of-fee" type="number" step="0.1" value="'+(askPrice(p,c)).toFixed(1)+'" style="width:100px"></label>')+'<label class="f">Wage (£k/wk)<input id="of-wage" type="number" step="5" value="'+Math.round(wageDemand(p,c))+'" style="width:100px"></label><label class="f">Years<select id="of-yrs">'+[1,2,3,4,5].map(function(y){return '<option '+(y===4?'selected':'')+'>'+y+'</option>';}).join('')+'</select></label><label class="f">Promised role<select id="of-role"><option value="key">Key player</option><option value="rot" selected>Rotation</option><option value="bench">Backup</option></select></label><button class="btn p" data-a="offer" data-id="'+id+'" '+(windowOpen()?'':'disabled')+'>Submit offer</button></div><div id="of-res" class="sm" style="margin-top:8px"></div></div>';
+  if(typeof loanInCard==='function')h+=loanInCard(p);
+ }else if(p.lo&&typeof loanOwnCard==='function'){
+  h+=loanOwnCard(p);   /* in on loan: his own club still owns him (loans.js) */
  }else{
+  if(typeof loanOwnCard==='function')h+=loanOwnCard(p);
   h+='<div class="card"><h3>Manage</h3><div class="row wrap">'+(c.yth.indexOf(id)>=0?'<button class="btn p" data-a="promote" data-id="'+id+'">Promote to first team</button>':'')+
   '<label class="f">New wage<input id="rn-wage" type="number" value="'+Math.round(Math.max(p.wage,wageDemand(p,c)))+'" style="width:90px"></label><label class="f">Years<select id="rn-yrs">'+[1,2,3,4,5].map(function(y){return '<option '+(y===3?'selected':'')+'>'+y+'</option>';}).join('')+'</select></label><button class="btn" data-a="renew" data-id="'+id+'">Offer new contract</button>'+(p.fl.indexOf('L')<0&&p.fl.indexOf('R')<0?'<button class="btn" data-a="list" data-id="'+id+'">'+(p.listed?'Remove from list':'List for sale')+'</button>':'')+(p.age<=20&&c.yth.indexOf(id)<0?'<button class="btn" data-a="toacad" data-id="'+id+'">Send to academy</button>':'')+'<button class="btn d" data-a="release" data-id="'+id+'">Release</button></div><div id="of-res" class="sm" style="margin-top:8px"></div></div>';
  }
@@ -437,7 +441,7 @@ function advance(){
    n++;
    if(G.over||G.seasonSummary&&!G.seasonSummary.shown){advancing=false;render();checkEnd();return;}
    if(out&&out.length){advancing=false;UI.mq=out.slice();showMatch();return;}
-   if(pendingDecisions().length||userFixtureThisWeek(G.week+1).length||n>=10||G.week===0){advancing=false;afterWeek();return;}
+   if(pendingDecisions().length||userFixtureThisWeek(G.week+1).length||n>=10||G.week===0||G.week===46){advancing=false;afterWeek();return;}
    setTimeout(loop,0);
   });
  })();
@@ -532,7 +536,7 @@ var ACT={
  short:function(d){var i=G.shortlist.indexOf(d.id);if(i>=0)G.shortlist.splice(i,1);else G.shortlist.push(d.id);toast(i>=0?'Removed from shortlist':'Added to shortlist');if($('.mbox'))plModal(d.id);else render();},
  scoutmore:function(d){if(scoutMore(d.id)){toast('Scouts watched him again. The report is sharper.');if($('.mbox'))plModal(d.id);render();}else toast('Not enough budget');},
  list:function(d){var p=P(d.id);p.listed=p.listed?0:1;toast(p.listed?p.nm+' listed. Expect offers.':'Removed from list');if($('.mbox'))plModal(d.id);render();},
- release:function(d){var p=P(d.id);if(twice('rel'+d.id,'Press Release again to confirm. '+p.nm+' leaves on a free.')){releaseP(p);closeModal();render();}},
+ release:function(d){var p=P(d.id);if(p.lo){toast('He is only here on loan.');return;}if(twice('rel'+d.id,'Press Release again to confirm. '+p.nm+' leaves on a free.')){releaseP(p);closeModal();render();}},
  promote:function(d){promoteYouth(d.id);closeModal();render();},
  toacad:function(d){if(sendToAcademy(d.id)){closeModal();render();}},
  loanopen:function(d){

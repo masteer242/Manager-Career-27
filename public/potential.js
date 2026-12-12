@@ -33,7 +33,8 @@ function potReviewPlayer(p){
  var age=p.age;
  var af=potAgeFactor(age);if(!af)return null;
  var cl=p.club?G.clubs[p.club]:null;if(!cl)return null;
- var lg=LG[cl.lg],r=lg?lg.r:60;
+ var pc=p.loan&&G.clubs[p.loan]?G.clubs[p.loan]:cl;   /* on loan: the level he actually played at */
+ var lg=LG[pc.lg],r=lg?lg.r:60;
  var lq=clamp((r-45)/48,0.35,1.05);
  var mins=p.mn||0,share=clamp(mins/POTB.fullMins,0,1);
  var apps=(p.s&&p.s.m)||0,avg=potSeasonAvg(p);
@@ -41,8 +42,9 @@ function potReviewPlayer(p){
  var inAcademy=cl.yth&&cl.yth.indexOf(p.id)>=0;
 
  /* --- stalled development: young, out of the academy, hardly played --- */
- if(age>=19&&age<=23&&!inAcademy&&!(p.inv>=0.4)&&mins<POTB.dropMins&&apps<8&&!(p.inj>8)&&gap>=6){
+ if(age>=19&&age<=23&&!inAcademy&&!(p.inv>=0.4)&&!p.loan&&mins<POTB.dropMins&&apps<8&&!(p.inj>8)&&gap>=6){
   var x=R();
+  if(p.inv>=0.25){if(x<0.12)return {d:-1,why:'only reserve-team football ('+mins+' first-team mins)'};return null;}   /* regular reserve football slows a stall */
   if(x<0.10)return {d:-2,why:'barely played ('+mins+' mins)'};
   if(x<0.32)return {d:-1,why:'barely played ('+mins+' mins)'};
   return null;

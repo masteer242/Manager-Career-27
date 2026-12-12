@@ -49,7 +49,7 @@ function simTargets(){
  var add=function(ic,lbl,w,why){
   var ok=w&&w>nxt&&!why;
   if(!why&&w===nxt)why='It is your next week: just press Continue';
-  t.push({ic:ic,lbl:lbl,w:w,ok:ok,why:why||'',when:ok?(w>46?'Stops when '+seasonLabel(G.year)+' ends':'Stops at week '+(w-1)+' · '+dateOf(w-1).replace(/ 20\d\d$/,'')):''});
+  t.push({ic:ic,lbl:lbl,w:w,ok:ok,why:why||'',when:ok?(w>46?'Stops after the final game, before '+seasonLabel(G.year)+' rolls over':'Stops at week '+(w-1)+' · '+dateOf(w-1).replace(/ 20\d\d$/,'')):''});
  };
  /* next game against a friend (league meetings are known all season; cup / European meetings once drawn) */
  var pw=online?calFind(calIsPvp,nxt):0;
@@ -61,7 +61,7 @@ function simTargets(){
  if(!t[t.length-1].w)t[t.length-1].why='No cup tie left this season';
  add('⭐','Next European game',calFind(function(e){return e.t==='ucl'||e.t==='uel';},nxt),'');
  if(!t[t.length-1].w)t[t.length-1].why='No European game left this season';
- add('🏁','End of season (summer window)',99,'');
+ add('🏁','End of season',99,G.week>=46?'The season is over: press End season':'');
  return t;
 }
 function simTargetBtns(cls){
@@ -132,6 +132,8 @@ function simUntil(w){
    if(G.over||G.seasonSummary&&!G.seasonSummary.shown){advancing=false;render();checkEnd();return;}
    simAutoDecide();
    if(pendingDecisions().length){advancing=false;toast('Stopped after '+n+' week'+(n>1?'s':'')+': a decision needs you.');UI.screen='inbox';render();return;}
+   /* a run never rolls the season over by itself: it stops after the final week so the tables and stats can be read first */
+   if(G.week===46&&w>46){advancing=false;UI.screen='league';render();toast('Season finished: check the tables and stats, then press End season');return;}
    if(G.week+1>=w||G.week===0){advancing=false;UI.screen='calendar';render();toast('Simulated '+n+' week'+(n>1?'s':''));return;}
    setTimeout(loop,0);
   });

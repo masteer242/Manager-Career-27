@@ -40,6 +40,7 @@ function acadGenerate(c){
    if(a.reg==='home')o.nat=l.c&&R()<0.8?l.c:o.nat;
    o.ovr=clamp(o.ovr-8,22,58);o.pot=clamp(Math.max(o.pot,o.ovr+6),o.ovr+4,92);
    if(i===sk)o.pot=Math.max(o.pot,wkPot());
+   acadFloor(c,o);
    out.push(o);
   }
   a.next={y:G.year,gold:gold,list:out};
@@ -108,7 +109,7 @@ SCR.academy=function(){
  '</div>';
  /* intake */
  var nx=a.next&&a.next.y===G.year?a.next:null;
- h+='<div class="grid g2"><div class="card"><h3>Next intake</h3>';
+ h+='<div class="grid g2"><div class="card"><h3>Next intake</h3><div class="mut sm" style="margin-bottom:6px">Entry bar for a club of your quality: potential <b>'+acadMinPot(c)+'+</b>. Local kids who impress at trials also join during the season (up to '+ACAD_MAX+' in the academy).</div>';
  if(nx){var gr=acadGrade(nx);
   h+='<div class="row"><b>'+gr[0]+'</b>'+stars(gr[1])+'<span class="spacer"></span><span class="mut sm">'+nx.list.length+' players arrive at the end of the season</span></div><table style="margin-top:6px"><tr><th>Pos</th><th>Age</th><th>Head of youth\'s potential view</th></tr>'+nx.list.slice().sort(function(x,z){return z.pot-x.pot;}).map(function(o){return '<tr><td>'+pb(o.pos)+'</td><td>'+o.age+'</td><td>'+acadPotBand(c,o.pot)+'</td></tr>';}).join('')+'</table><div class="mut sm" style="margin-top:4px">This group is already scouted. Changes to investment and recruitment count from next year\'s intake.</div>';
  }else h+='<div class="sm">The head of youth reports on next summer\'s intake in week 32 ('+dateOf(32)+'). Investment, recruitment focus, facilities and youth coaching decide how many arrive and how good they are.</div>';
@@ -136,3 +137,33 @@ Object.assign(ACT,{
  acmen:function(){var a=ensureAcad(),me=$('#ac-me'),mo=$('#ac-mo');if(!me||!mo)return;if(Object.keys(a.ment).length>=3){toast('Up to 3 mentors');return;}a.ment[me.value]=mo.value;toast(P(mo.value).nm+' will mentor '+P(me.value).nm);render();},
  acunm:function(d){delete ensureAcad().ment[d.id];render();}
 });
+
+/* ---- the bar for getting into the academy rises with the first team's quality ----
+   A club whose best XI averages 85 only takes kids who could become 73+; a lower-league side takes 50+. */
+function acadMinPot(c){return Math.round(clamp(top11(c)-12,50,80));}
+function acadFloor(c,o){var f=acadMinPot(c);if(o.pot<f)o.pot=Math.min(92,f+Math.round(Math.abs(gauss())*3));if(o.pot<o.ovr+4)o.pot=o.ovr+4;return o;}
+
+/* ---- the academy also fills up a little during the season: local kids who impress at trials ----
+   Local-only (localIds), so online rooms are untouched. */
+var ACAD_TRIAL_WEEKS=[8,16,24,34,40],ACAD_MAX=18;
+function academyTrials(w){
+ if(ACAD_TRIAL_WEEKS.indexOf(w)<0)return;
+ var c=U();if(!c||!c.fac)return;var a=ensureAcad(c),inv=acadInv(c);
+ if(c.yth.length>=ACAD_MAX)return;
+ var got=[];
+ localIds(function(){
+  var ch=0.2+c.fac.yo*0.05+inv[3]*0.08+(acadTier(c)?0.05:0);   /* about 1-3 trialists a season */
+  var n=R()<ch?1:0;if(n&&inv[3]>=2&&R()<0.3)n=2;
+  var l=LG[c.lg],yc=ychOf(c),tm=typeof acadTierMods==='function'?acadTierMods(c):{base:0,qb:0};
+  var base=38+c.rep*0.35+c.fac.yo*1.4+yc*1.2+inv[4]+tm.base,qb=c.fac.yo*0.6+yc*0.6+inv[4]*0.5+tm.qb;
+  for(var i=0;i<n&&c.yth.length<ACAD_MAX;i++){
+   var o=genProspect(base,c.rep,l.pool,l.id,15,16,qb);
+   if(a.foc!=='bal'&&R()<0.7)o.pos=pick(ACAD_FPOS[a.foc]);
+   o.nat=l.c&&R()<0.85?l.c:o.nat;
+   o.ovr=clamp(o.ovr-8,22,58);o.pot=clamp(Math.max(o.pot,o.ovr+6),o.ovr+4,92);
+   acadFloor(c,o);
+   o.club=c.id;var p=mkP(o);c.yth.push(p.id);p.wage=0.3;p.con=3;p.y0=p.ovr;p.chem=Math.max(p.chem,70);got.push(p);
+  }
+ });
+ if(got.length)addMsg('info','Academy: '+got.length+' new trialist'+(got.length>1?'s':'')+' signed','Head of youth: "'+got.map(function(p){return p.nm+' ('+p.age+', '+p.pos+', potential '+acadPotBand(c,p.pot)+')';}).join(' and ')+' impressed at a trial, so we have taken '+(got.length>1?'them':'him')+' on. We only take kids who could reach about '+acadMinPot(c)+'+ at a club of our level."');
+}

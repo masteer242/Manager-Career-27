@@ -146,7 +146,7 @@ function releaseUser(pid){var p=P(pid);releaseP(p);}
 /* ---------- AI market ---------- */
 function incomingBids(){
  if(!windowOpen())return;
- var c=U(),sq=squad(c).filter(function(p){return !p.loan;});
+ var c=U(),sq=squad(c).filter(function(p){return !p.loan&&!p.lo;});
  sq.forEach(function(p){
   var chance=0.018+(p.listed?0.18:0)+(p.ovr>=74?0.02:0);
   if(G.set.real==='arcade')chance*=0.7;
@@ -399,7 +399,7 @@ function resolve(mid,idx){
    if(idx===0){mor(p,6);p.loy=Math.min(95,p.loy+4);}else if(idx===1){p.wage*=1.2;p.con=Math.max(p.con,4);mor(p,10);}else{mor(p,-5);}
    out='Noted.';break;
   case 'wonder':
-   if(idx===0)promoteYouth(p.id);else if(idx===1){promoteYouth(p.id);var dest=Object.keys(G.clubs).map(function(i){return G.clubs[i];}).filter(function(x){return x.lg===c.lg&&x.id!==c.id;});loanOut(p.id,pick(dest).id);}else{mor(p,-2);}
+   if(idx===0)promoteYouth(p.id);else if(idx===1){promoteYouth(p.id);var ds=loanDestinations(p);if(ds.length)loanOut(p.id,ds[0].c.id,true);}else{mor(p,-2);}
    out='Done.';break;
   case 'boardoffer':
    if(idx===0){var fee=p.val*1.4;var club=pick(Object.keys(G.clubs).map(function(i){return G.clubs[i];}).filter(function(x){return x.rep>=c.rep-5&&x.id!==c.id;}));moveTo(p,club,0,p.wage,4,true);c.tb+=fee;addNews('transfer',p.nm+' sold to '+club.nm+' for '+fmtM(fee));}
