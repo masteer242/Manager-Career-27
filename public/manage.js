@@ -26,7 +26,8 @@ function moveTo(p,to,fee,wage,years,notify){
  var from=p.club?C(p.club):null;
  if(from){removeFrom(from,p);from.tb+=fee*0.88;}
  else{var i=G.fa.indexOf(p.id);if(i>=0)G.fa.splice(i,1);}
- to.tb-=fee;to.sq.push(p.id);p.club=to.id;p.wage=wage;p.con=years;p.loan=null;p.un=0;p.listed=0;
+ to.tb-=fee;to.sq.push(p.id);p.club=to.id;if(p.gem)delete p.gem;   /* a transfer puts a hidden gem on the map */
+ p.wage=wage;p.con=years;p.loan=null;p.un=0;p.listed=0;
  p.chem=clamp(34+(p.nat&&LG[to.lg]&&p.nat===LG[to.lg].c?9:0)+ri(0,8),20,70);p.mor=78;p.pp=0.4;p.s={a:0,g:0,as:0,r:0,m:0};p.rh=[];p.form=0;
  p.val=calcVal(p);
  var wasUser=from&&from.id===G.user,toUser=to.id===G.user;
@@ -185,7 +186,7 @@ function aiTransfers2(){
    if(p.ovr<lo||p.ovr>hi||p.age>34)continue;
    var ask=p.club?askPrice(p,c):0;if(ask>c.tb*0.95)continue;
    if(p.club){var sel=C(p.club);if(sel.sq.length<=21)continue;var sq2=squad(sel).sort(function(a,b){return b.ovr-a.ovr;});if(sq2.indexOf(p)<3&&R()<(G.set.real==='arcade'?0.4:0.75))continue;}
-   var sc=(p.ovr-lo)+(p.pot-p.ovr)*0.3-ask*0.02+(p.pos===pos?6:0);
+   var sc=(p.ovr-lo)+visGap(p)*0.3-ask*0.02+(p.pos===pos?6:0);
    if(sc>bs&&interest(p,c,{role:'rot',wage:null}).ok){bs=sc;best=p;}
   }
   if(best){
@@ -626,10 +627,7 @@ function endSeason(){
    cl.yth.slice().forEach(function(pid){var p=P(pid);if(p.age>=21){cl.yth.splice(cl.yth.indexOf(pid),1);p.club=null;G.fa.push(pid);}});
   });}else if(MP.on&&MP.isFriendClub(id)){
    /* a friend's academy intake happens in their own world */
-  }else seeded('yi|'+id,function(){if(l.t<=2||R()<0.4){
-   var nn=cl.rep>=60?2:1;
-   for(var k=0;k<nn;k++){var o2=genProspect(36+cl.rep*0.4,cl.rep,l.pool,l.id,16,17,0);o2.ovr=clamp(o2.ovr-6,22,60);o2.pot=Math.max(o2.pot,o2.ovr+5);o2.club=id;var p2=mkP(o2);cl.sq.push(p2.id);}
-  }});
+  }else seeded('yi|'+id,function(){aiYouthIntake(cl,l,id);});   /* youth.js: famous academies produce more and better */
  });
  /* staff + legends (R-flag players become coaches) */
  /* budgets */

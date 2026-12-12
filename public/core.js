@@ -69,7 +69,7 @@ function initDefs(){LEAGUES.forEach(function(l){l.names=l.cl.split(',');LG[l.id]
 function genName(pool){var n=NAMES[pool]||NAMES.en;return pick(n[0])+' '+pick(n[1]);}
 function offs(pos){return OFFS[pos].map(function(x){return Math.round(x+gauss()*3);});}
 function ageMult(a){return a<=18?1.25:a<=21?1.2:a<=24?1.1:a<=27?1:a<=29?0.85:a<=31?0.6:a<=33?0.38:0.2;}
-function calcVal(p){var eff=p.ovr+Math.max(0,p.pot-p.ovr)*(p.age<=19?0.55:p.age<=22?0.4:p.age<=25?0.2:0);var v=150*Math.exp(0.115*(eff-90))*ageMult(p.age);if(p.con<=1)v*=0.65;return Math.max(0.02,v);}
+function calcVal(p){var eff=p.ovr+(typeof visGap==="function"?visGap(p):Math.max(0,p.pot-p.ovr))*(p.age<=19?0.55:p.age<=22?0.4:p.age<=25?0.2:0);var v=150*Math.exp(0.115*(eff-90))*ageMult(p.age);if(p.con<=1)v*=0.65;return Math.max(0.02,v);}
 function wageFactor(lg){var l=LG[lg];if(!l)return 0.5;if(lg==='SAU1')return 1.3;return 0.15+0.85*Math.pow(l.r/93,2);}
 function calcWage(p,lg){var v=calcVal(p);return Math.max(0.5,8*Math.pow(v,0.78)*wageFactor(lg||'ENG2'));}
 function ovr(p){return Math.round(p.ovr);}
@@ -132,6 +132,7 @@ function genSquad(c,l){
  var np=full?0:(l.t===1&&c.rep>55)?3:2;
  for(var k=0;k<np;k++){var o=genProspect(base,c.rep,l.pool,l.id);o.club=c.id;var p=mkP(o);c.sq.push(p.id);}
  if(!full&&R()<0.35){var o2=genProspect(base+2,c.rep,l.pool,l.id,17,19);o2.club=c.id;c.sq.push(mkP(o2).id);}
+ if(!full&&c.rep<72&&typeof genGems==='function')genGems(c,l,base);   /* rare hidden gems at smaller clubs (youth.js) */
  if(typeof applyTenure==='function')applyTenure(c);   /* chemistry from years at the club, realistic contracts (tenure.js) */
 }
 function sumVal(c){return squad(c).reduce(function(a,p){return a+p.val;},0);}
@@ -143,6 +144,7 @@ function initFinance(c){
  c.fac={tr:clamp(Math.round(r/22),1,5),yo:clamp(Math.round(r/22),1,5)};
  var inf=(typeof CLUB_INFRA!=='undefined')&&CLUB_INFRA[c.raw];   /* elite clubs: see data5.js */
  if(inf){['coach','physio','asst','ych'].forEach(function(k){c.st[k]=Math.max(c.st[k],inf.st);});c.fac.tr=Math.max(c.fac.tr,inf.fac);c.fac.yo=Math.max(c.fac.yo,inf.fac);}
+ if(typeof acadInfra==='function')acadInfra(c);   /* famous academies (youth.js) */
 }
 function buildWorld(){
  var seen={};

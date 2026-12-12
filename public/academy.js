@@ -26,17 +26,20 @@ function ychOf(c){return c.st&&c.st.ych!=null?c.st.ych:(c.st&&c.st.coach)||1;}
 /* ---- intake ---- */
 function acadGenerate(c){
  var a=ensureAcad(c),l=LG[c.lg],inv=acadInv(c),yc=ychOf(c),out=[];
+ var tm=typeof acadTierMods==='function'?acadTierMods(c):{t:0,q:0,base:0,qb:0,gold:0,star:0};   /* famous academies (youth.js) */
  localIds(function(){
-  var gold=R()<0.08;
-  var q=Math.max(2,3+Math.floor(c.fac.yo/1.5)+(yc>=4?1:0)+inv[3]+(gold?1:0));
-  var base=38+c.rep*0.35+c.fac.yo*1.4+yc*1.2+inv[4];
-  var qb=c.fac.yo*0.6+yc*0.6+inv[4]*0.5+(a.reg!=='home'?1.5:0)+(gold?3:0);
+  var gold=R()<0.08+tm.gold;
+  var q=Math.max(2,3+Math.floor(c.fac.yo/1.5)+(yc>=4?1:0)+inv[3]+(gold?1:0)+tm.q);
+  var base=38+c.rep*0.35+c.fac.yo*1.4+yc*1.2+inv[4]+tm.base;
+  var qb=c.fac.yo*0.6+yc*0.6+inv[4]*0.5+(a.reg!=='home'?1.5:0)+(gold?3:0)+tm.qb;
+  var sk=R()<tm.star+(gold?0.2:0)?Math.floor(R()*q):-1;   /* a real wonderkid in this year's group */
   for(var i=0;i<q;i++){
    var pool=a.reg==='home'?l.pool:pick(ACAD_RPOOL[a.reg]||[l.pool]);
    var o=genProspect(base,c.rep,pool,l.id,15,17,qb);
    if(a.foc!=='bal'&&R()<0.7)o.pos=pick(ACAD_FPOS[a.foc]);
    if(a.reg==='home')o.nat=l.c&&R()<0.8?l.c:o.nat;
    o.ovr=clamp(o.ovr-8,22,58);o.pot=clamp(Math.max(o.pot,o.ovr+6),o.ovr+4,92);
+   if(i===sk)o.pot=Math.max(o.pot,wkPot());
    out.push(o);
   }
   a.next={y:G.year,gold:gold,list:out};
@@ -98,7 +101,7 @@ function academyGrowthMul(p,cl){
 SCR.academy=function(){
  var c=U(),a=ensureAcad(c),y=c.yth.map(P).filter(Boolean).sort(function(x,z){return z.pot-x.pot;}),inv=acadInv(c),yc=ychOf(c);
  var h='<h2>🎓 Youth academy</h2><div class="grid g4">'+
-  '<div class="card"><h3>Facilities</h3>'+stars(c.fac.yo)+'<div style="margin-top:6px">'+(c.fac.yo<5?'<button class="btn sm" data-a="upg" data-g="fac" data-k="yo">Upgrade '+fmtM(upCost(c.fac.yo)*3)+'</button>':'<span class="mut sm">Max</span>')+'</div><div class="mut sm" style="margin-top:4px">More and better youngsters, faster growth.</div></div>'+
+  '<div class="card"><h3>Facilities</h3>'+stars(c.fac.yo)+'<div style="margin-top:6px">'+(c.fac.yo<5?'<button class="btn sm" data-a="upg" data-g="fac" data-k="yo">Upgrade '+fmtM(upCost(c.fac.yo)*3)+'</button>':'<span class="mut sm">Max</span>')+'</div><div class="mut sm" style="margin-top:4px">More and better youngsters, faster growth.</div>'+(acadTier(c)?'<div class="sm" style="margin-top:6px"><span class="g">★ '+ACAD_TIER_NAME[acadTier(c)]+'</span><div class="mut sm">Known for producing players: bigger intakes, better kids, more wonderkids.</div></div>':'')+'</div>'+
   '<div class="card"><h3>Youth coaching</h3>'+stars(clamp(yc,1,5))+'<div class="mut sm" style="margin-top:4px">Better intakes and sharper potential reports.</div></div>'+
   '<div class="card"><h3>Investment</h3>'+ACAD_INV.map(function(x){return '<button class="btn sm'+(a.inv===x[0]?' p':'')+'" data-a="acinv" data-v="'+x[0]+'" style="margin:2px">'+x[1]+'</button>';}).join('')+'<div class="mut sm" style="margin-top:4px">'+(acadCost(c)>0?fmtM(acadCost(c))+' a week from the transfer budget':'Free')+' · '+(inv[3]>0?'+'+inv[3]+' players, ':inv[3]<0?inv[3]+' player, ':'')+(inv[5]!==1?(inv[5]>1?'+':'')+Math.round((inv[5]-1)*100)+'% growth':'normal growth')+'</div></div>'+
   '<div class="card"><h3>Recruitment</h3><div class="sm mut">Positions</div>'+ACAD_FOC.map(function(x){return '<button class="btn sm'+(a.foc===x[0]?' p':'')+'" data-a="acfoc" data-v="'+x[0]+'" style="margin:2px">'+x[1]+'</button>';}).join('')+'<div class="sm mut" style="margin-top:4px">Scouting region</div>'+ACAD_REG.map(function(x){return '<button class="btn sm'+(a.reg===x[0]?' p':'')+'" data-a="acreg" data-v="'+x[0]+'" style="margin:2px">'+x[1]+'</button>';}).join('')+'<div class="mut sm" style="margin-top:4px">'+(a.reg==='home'?'Local kids settle in quickly (high chemistry).':'Abroad: costs more, slightly higher ceilings.')+'</div></div>'+

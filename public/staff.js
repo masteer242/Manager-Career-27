@@ -151,7 +151,7 @@ scoutTick=function(){
   G.know[p.id]=(G.know[p.id]||0)+1;s.found++;
   G.reports.unshift({id:++G.mid,pid:p.id,w:G.week,y:G.year,sc:s.id,scn:s.nm,ab:s.ab,reg:cty+(s.pos!=='any'?', '+s.pos:''),seen:1});
   if(G.reports.length>60)G.reports.length=60;
-  addMsg('scout','Scout report: '+p.nm,s.nm+' ('+cty+(s.pos!=='any'?', looking for a '+s.pos:'')+') recommends '+p.nm+', '+p.age+', '+p.pos+'. Estimated '+ovrStr(p)+' now, potential '+potStr(p)+'.',{pid:p.id});
+  addMsg('scout','Scout report: '+p.nm,s.nm+' ('+cty+(s.pos!=='any'?', looking for a '+s.pos:'')+') recommends '+p.nm+', '+p.age+', '+p.pos+'. Estimated '+ovrStr(p)+' now, potential '+potStr(p)+'.'+(typeof gemHidden==='function'&&gemHidden(p)&&p.club?' "Nobody else seems to have noticed him yet, so '+C(p.club).nm+' will not be asking much."':''),{pid:p.id});
  });});
 };
 
