@@ -115,8 +115,9 @@ function genSquad(c,l){
  if(real.length>5){var top=real.map(function(r){return r.ovr;}).sort(function(a,b){return b-a;}).slice(0,8);base=Math.max(base,top.reduce(function(a,b){return a+b;},0)/top.length-5);}
  var have={};
  real.forEach(function(r){r.club=c.id;r.lg=l.id;if(r.age>=36&&r.fl.indexOf('L')<0&&R()<0.3)r.fl+='';var p=mkP(r);p.nat=l.c;c.sq.push(p.id);have[r.pos]=(have[r.pos]||0)+1;});
+ var full=real.length>=22;   /* clubs with a full real squad get no made-up fillers or prospects (data5.js) */
  POS.forEach(function(pos){
-  var n=Math.max(0,need[pos]-(have[pos]||0));
+  var n=full?0:Math.max(0,need[pos]-(have[pos]||0));
   for(var i=0;i<n;i++){
    var o=genPlayerAt(base,pos,{starter:!have[pos]&&i<(pos==='CB'||pos==='CM'?2:1),pool:l.pool,lg:l.id});
    if(real.length>10)o.ovr=Math.min(o.ovr,Math.round(base-3));   /* gap-fillers at real-squad clubs never outshine the real players */
@@ -124,9 +125,9 @@ function genSquad(c,l){
    o.club=c.id;var p=mkP(o);c.sq.push(p.id);
   }
  });
- var np=(l.t===1&&c.rep>55)?3:2;
+ var np=full?0:(l.t===1&&c.rep>55)?3:2;
  for(var k=0;k<np;k++){var o=genProspect(base,c.rep,l.pool,l.id);o.club=c.id;var p=mkP(o);c.sq.push(p.id);}
- if(R()<0.35){var o2=genProspect(base+2,c.rep,l.pool,l.id,17,19);o2.club=c.id;c.sq.push(mkP(o2).id);}
+ if(!full&&R()<0.35){var o2=genProspect(base+2,c.rep,l.pool,l.id,17,19);o2.club=c.id;c.sq.push(mkP(o2).id);}
  if(typeof applyTenure==='function')applyTenure(c);   /* chemistry from years at the club, realistic contracts (tenure.js) */
 }
 function sumVal(c){return squad(c).reduce(function(a,p){return a+p.val;},0);}

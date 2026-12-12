@@ -123,11 +123,13 @@
  ].join(';');
 
  /* ---- Tottenham: ratings/potential re-tuned for Dec 2026 (ovr, pot), ages and captains corrected ---- */
- var SPURS={
-  'Jan Paul van Hecke':[83,85],'Micky van de Ven':[85,88],'Pedro Porro':[84,86],'Destiny Udogie':[81,86],
-  'Wilson Odobert':[79,86],'Mathys Tel':[78,87],'Junai Byfield':[69,88],'Mohammed Kudus':[83,87],'Sandro Tonali':[85,87],
-  'Xavi Simons':[83,88],'Savinho':[81,87],'Lucas Bergvall':[80,89],'Archie Gray':[80,89],'Antonin Kinsky':[78,86],
-  'Mateus Fernandes':[78,86],'Luca Williams-Barnett':[71,89]
+ var SPURS={ /* Dec 2026 re-tune: best XI averages 85.5 (Arsenal ~86) */
+  'Sandro Tonali':[88,89],'Micky van de Ven':[87,89],'Xavi Simons':[87,90],'Pedro Porro':[86,87],'Jan Paul van Hecke':[85,86],
+  'Omar Marmoush':[85,86],'Mohammed Kudus':[85,87],'James Maddison':[85,85],'Dejan Kulusevski':[85,86],'Savinho':[84,89],
+  'Destiny Udogie':[84,87],'Antonin Kinsky':[83,88],'Lucas Bergvall':[83,90],'Archie Gray':[83,90],'Wilson Odobert':[82,88],
+  'Conor Gallagher':[82,83],'Dominic Solanke':[81,82],'Mateus Fernandes':[81,87],'Mathys Tel':[81,88],'Andrew Robertson':[80,80],
+  'Mykhailo Mudryk':[79,82],'Rodrigo Bentancur':[79,80],'Marcos Senesi':[78,79],'Tosin Adarabioyo':[78,79],'Richarlison':[78,79],
+  'Martin Dubravka':[75,75],'Luca Williams-Barnett':[72,89],'Junai Byfield':[70,88]
  };
  save('Tottenham',rows('Tottenham').map(function(r){var p=r.split(','),t=SPURS[p[0]];
   if(t){p[3]=String(t[0]);p[4]=String(Math.max(t[0],t[1]));}
@@ -136,6 +138,10 @@
   if(p.length<6)p[5]='';
   if((p[0]==='Micky van de Ven'||p[0]==='Pedro Porro')&&p[5].indexOf('K')<0)p[5]+='K';
   return p.join(',');}));
+
+ /* ---- Man United: 19th in the Premier League in Dec 2026, so rated as a mid/lower-table side (about -3) ---- */
+ save('Man United',rows('Man United').map(function(r){var p=r.split(','),age=+p[1],d=age>=24?3:2;
+  p[3]=String(+p[3]-d);p[4]=String(age>29?+p[3]:Math.max(+p[3],+p[4]-2));return p.join(',');}));
 
  /* ---- prime-age players were given no room to grow (pot = ovr): give everyone 29 or under a small minimum (players grow until 29) ---- */
  function minGap(age){return age<=19?8:age<=21?6:age<=23?5:age<=25?4:age<=27?3:age<=29?2:0;}
@@ -154,3 +160,27 @@ var CLUB_INFRA={
  'Paris Saint-Germain':{st:5,fac:5,sc:[5,5,4]},'Inter':{st:5,fac:4,sc:[4,4,4]},'Juventus':{st:4,fac:5,sc:[4,4,4]},'AC Milan':{st:4,fac:4,sc:[4,4,4]},'Napoli':{st:4,fac:4,sc:[4,4,3]},
  'Benfica':{st:4,fac:5,sc:[5,4,4]},'Porto':{st:4,fac:4,sc:[4,4,4]},'Sporting CP':{st:4,fac:5,sc:[4,4,4]},'Ajax':{st:4,fac:5,sc:[4,4,4]},'PSV':{st:4,fac:4,sc:[4,4,3]}
 };
+
+/* ---- free agents: generated players of all levels plus "legend regens" (young players named after retired greats).
+   Called from newGame while the world's random generator is still the room's seeded one, so every friend in an
+   online room gets the same free agents. AI clubs can sign them too. ---- */
+var LEGEND_REGENS=[ /* name, position */
+ ['Thierry Henry','ST'],['Zinedine Zidane','CAM'],['Ronaldinho','LW'],['Paolo Maldini','CB'],['Ledley King','CB'],['Gareth Bale','RW'],
+ ['Kaka','CAM'],['Andrea Pirlo','CM'],['Xavi Hernandez','CM'],['Andres Iniesta','CM'],['Steven Gerrard','CM'],['Frank Lampard','CAM'],
+ ['Wayne Rooney','ST'],['Didier Drogba','ST'],['Fernando Torres','ST'],['Rio Ferdinand','CB'],['Patrick Vieira','CDM'],['Dennis Bergkamp','CAM'],
+ ['Ronaldo Nazario','ST'],['Gianluigi Buffon','GK'],['Iker Casillas','GK'],['Glenn Hoddle','CAM'],['Paul Gascoigne','CM'],['Jurgen Klinsmann','ST'],
+ ['Roberto Carlos','LB'],['Cafu','RB'],['Carles Puyol','CB'],['Arjen Robben','RW'],['Zlatan Ibrahimovic','ST'],['Claude Makelele','CDM']
+];
+function seedFreeAgents(){
+ var lg='ENG2',pool=['en','es','de','it','fr','pt','nl','br','ar'],POSL=['GK','CB','CB','LB','RB','CDM','CM','CM','CAM','LW','RW','ST','ST'];
+ for(var i=0;i<140;i++){ /* journeymen to near-internationals: mostly 58-72, a few up to ~80 */
+  var tier=R(),base=tier<0.5?62:tier<0.8?68:tier<0.95?73:78,pos=pick(POSL);
+  var o=genPlayerAt(base,pos,{starter:true,pool:pick(pool),lg:lg});
+  o.age=ri(18,34);var a=o.age;o.pot=Math.max(o.ovr,Math.round(o.ovr+(a<=21?4+R()*10:a<=25?1+R()*5:a<=29?R()*3:0)));
+  o.club=null;o.lg=lg;G.fa.push(mkP(o).id);
+ }
+ LEGEND_REGENS.forEach(function(l){
+  var age=ri(16,18),ov=Math.round(60+R()*9+(age-16)*2),pot=Math.round(86+R()*8);
+  var p=mkP({nm:l[0],age:age,pos:l[1],ovr:ov,pot:pot,fl:'A',club:null,lg:lg});p.regen=1;G.fa.push(p.id);
+ });
+}

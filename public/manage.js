@@ -704,6 +704,7 @@ function newGame(set,clubId,customs,mp){
  buildWorld();
  (customs||[]).forEach(applyCustom);
  (typeof FA_STARS!=='undefined'?FA_STARS:[]).forEach(function(r){var o=parseStarRow(r);o.club=null;o.lg='ENG2';G.fa.push(mkP(o).id);});
+ if(typeof seedFreeAgents==='function')seedFreeAgents();   /* data5.js */
  setupSeason();
  if(mp){R=Math.random;G.mp.base=G.pid;}
  var c=U();
