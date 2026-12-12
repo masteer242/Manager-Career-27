@@ -423,7 +423,7 @@ function saveGame(){
 }
 function loadGame(){
  return idb().then(function(db){return new Promise(function(res,rej){var r=db.transaction('s').objectStore('s').get('slot1');r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}).then(function(s){
-  if(!s){toast('No save found');return;}initDefs();G=JSON.parse(s);G.fx=null;_pidCache=null;MP.on=false;if(G.mp)MP.resume();UI.screen='home';UI.retOpts=null;closeModal();render();toast('Save loaded');
+  if(!s){toast('No save found');return;}initDefs();G=JSON.parse(s);G.fx=null;_pidCache=null;MP.on=false;if(G.mp)MP.resume();if(typeof migrateTenure==='function')migrateTenure();UI.screen='home';UI.retOpts=null;closeModal();render();toast('Save loaded');
  }).catch(function(e){toast('Load failed: '+e);});
 }
 

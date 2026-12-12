@@ -127,6 +127,7 @@ function genSquad(c,l){
  var np=(l.t===1&&c.rep>55)?3:2;
  for(var k=0;k<np;k++){var o=genProspect(base,c.rep,l.pool,l.id);o.club=c.id;var p=mkP(o);c.sq.push(p.id);}
  if(R()<0.35){var o2=genProspect(base+2,c.rep,l.pool,l.id,17,19);o2.club=c.id;c.sq.push(mkP(o2).id);}
+ if(typeof applyTenure==='function')applyTenure(c);   /* chemistry from years at the club, realistic contracts (tenure.js) */
 }
 function sumVal(c){return squad(c).reduce(function(a,p){return a+p.val;},0);}
 function sumWage(c){return squad(c).reduce(function(a,p){return a+p.wage;},0);}
