@@ -31,10 +31,52 @@ function calEvents(w){
  return ev;
 }
 
+/* ---- "simulate to" targets: January window, deadline day, next PvP game, next cup / European tie, end of season ---- */
+function calOpp(e){return e.h===G.user?e.a:e.h;}
+function calIsPvp(e){return !!(MP.on&&G.mp&&e&&!e.tbd&&MP.isFriendClub(calOpp(e)));}
+function calFind(test,from){for(var w=from||G.week+1;w<=46;w++){if(calEvents(w).some(test))return w;}return 0;}
+function calMarks(w){
+ var m=[];
+ if(w===1)m.push('🔁 Summer window open (closes after week 5)');
+ if(w===5)m.push('🔁 Summer deadline day');
+ if(w===24)m.push('🔁 January window opens');
+ if(w===27)m.push('🔁 January deadline day');
+ if(w===46)m.push('🏁 Final week of the season');
+ return m;
+}
+function simTargets(){
+ var nxt=G.week+1,t=[],online=!!(MP.on&&G.mp&&G.mp.friends&&G.mp.friends.length);
+ var add=function(ic,lbl,w,why){
+  var ok=w&&w>nxt&&!why;
+  if(!why&&w===nxt)why='It is your next week: just press Continue';
+  t.push({ic:ic,lbl:lbl,w:w,ok:ok,why:why||'',when:ok?(w>46?'Stops when '+seasonLabel(G.year)+' ends':'Stops at week '+(w-1)+' · '+dateOf(w-1).replace(/ 20\d\d$/,'')):''});
+ };
+ /* next game against a friend (league meetings are known all season; cup / European meetings once drawn) */
+ var pw=online?calFind(calIsPvp,nxt):0;
+ add('🆚','Next PvP game',pw,!online?'Only in an online room with friends':(!pw?'No game against a friend scheduled yet':''));
+ /* windows: open while week 24-27 has been reached; stop on the first open week / on deadline day */
+ add('🔁','January window opens',25,G.week>=24?(G.week<=27?'The January window is open now':'Already passed this season'):'');
+ add('⏰','January deadline day',28,G.week>=27?(G.week===27?'It is deadline day now':'Already passed this season'):'');
+ add('🏆','Next cup tie',calFind(function(e){return e.t==='cup'&&e.tbd!=='bye';},nxt),'');
+ if(!t[t.length-1].w)t[t.length-1].why='No cup tie left this season';
+ add('⭐','Next European game',calFind(function(e){return e.t==='ucl'||e.t==='uel';},nxt),'');
+ if(!t[t.length-1].w)t[t.length-1].why='No European game left this season';
+ add('🏁','End of season (summer window)',99,'');
+ return t;
+}
+function simTargetBtns(cls){
+ return simTargets().map(function(x){
+  return '<button class="btn '+(cls||'')+'" '+(x.ok?'data-a="simto" data-w="'+x.w+'"':'disabled')+' title="'+esc(x.ok?x.when:x.why)+'">'+x.ic+' '+esc(x.lbl)+(x.ok?'<div class="mut sm">'+esc(x.when)+'</div>':'<div class="mut sm">'+esc(x.why)+'</div>')+'</button>';
+ }).join('');
+}
+ACT.simmenu=function(){
+ openModal('<h2>Simulate to…</h2><div class="mut sm" style="margin-bottom:10px">Every week before the target is simulated with your current lineup, and you stop just before it so you can set up. A decision in your inbox, or the end of the season, stops the run early.'+(MP.on&&G.mp?' Online, you still wait for friends at sync points along the way.':'')+'</div><div class="simgrid">'+simTargetBtns()+'</div><div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-a="go" data-s="calendar">Open the full calendar</button></div>');
+};
+
 SCR.calendar=function(){
  var nxt=G.week+1,rows='',played=G.res.filter(function(r){return r.y===G.year;}),sum=0;
  for(var w=1;w<=46;w++){
-  var past=w<=G.week,cur=w===nxt,evs=calEvents(w),cells='';
+  var past=w<=G.week,cur=w===nxt,evs=calEvents(w),cells='',pvp=false;
   if(past){
    var rs=played.filter(function(r){return r.w===w;});
    cells=rs.map(function(r){return resChip(r)+' <span class="sm">'+esc(C(r.h).nm)+' '+r.gh+'-'+r.ga+' '+esc(C(r.a).nm)+'</span> <span class="mut sm">'+esc(r.comp)+'</span>';}).join('<br>');
@@ -42,17 +84,22 @@ SCR.calendar=function(){
   }else{
    cells=evs.map(function(e){
     if(e.tbd)return '<span class="mut sm">'+esc(e.comp)+' — '+e.tbd+'</span>';
-    var home=e.h===G.user,opp=C(home?e.a:e.h);
-    return '<span class="pill">'+(home?'H':'A')+'</span> <b>'+esc(opp.nm)+'</b> <span class="mut sm">'+esc(e.comp)+(e.r?' · R'+e.r:'')+'</span>';
+    var home=e.h===G.user,opp=C(home?e.a:e.h),pv=calIsPvp(e);if(pv)pvp=true;
+    return '<span class="pill">'+(home?'H':'A')+'</span> <b>'+esc(opp.nm)+'</b>'+(pv?' <span class="tag pvp">PvP · '+esc(MP.friendOf(opp.id).name)+'</span>':'')+' <span class="mut sm">'+esc(e.comp)+(e.r?' · R'+e.r:'')+'</span>';
    }).join('<br>')||'<span class="mut sm">no match</span>';
   }
+  var mk=calMarks(w);
+  if(mk.length)cells+='<div class="calmark">'+mk.map(esc).join(' · ')+'</div>';
   var btn='';
   if(!past&&!cur)btn='<button class="btn sm" data-a="simto" data-w="'+w+'">Sim until here</button>';
   if(cur)btn='<span class="tag" style="color:var(--acc)">next</span>';
-  rows+='<tr'+(cur?' class="me"':'')+(past?' style="opacity:.6"':'')+'><td><b>'+w+'</b><div class="mut sm">'+dateOf(w).replace(/ 20\d\d$/,'')+'</div></td><td>'+cells+'</td><td class="r">'+btn+'</td></tr>';
+  var cl=(cur?'me ':'')+(pvp&&!past?'pvprow':'');
+  rows+='<tr'+(cl?' class="'+cl.trim()+'"':'')+(past?' style="opacity:.6"':'')+'><td><b>'+w+'</b><div class="mut sm">'+dateOf(w).replace(/ 20\d\d$/,'')+'</div></td><td>'+cells+'</td><td class="r">'+btn+'</td></tr>';
  }
- var h='<h2>Calendar · season '+G.year+'/'+String((G.year+1)%100).padStart(2,'0')+'</h2><div class="row wrap" style="margin-bottom:12px"><span class="mut sm">Pick a game and press <b>Sim until here</b>: every week before it is simulated (your matches use your current lineup) and you stop right before it.</span><span class="spacer"></span>'
-  +'<button class="btn" data-a="simto" data-w="'+(nxt+4)+'">+4 weeks</button><button class="btn" data-a="simto" data-w="'+(nxt+12)+'">+12 weeks</button><button class="btn d" data-a="simto" data-w="99">To end of season</button></div>';
+ var h='<h2>Calendar · season '+G.year+'/'+String((G.year+1)%100).padStart(2,'0')+'</h2>'
+  +'<div class="card"><h3 style="margin-top:0">Simulate to…</h3><div class="simgrid">'+simTargetBtns()+'</div>'
+  +'<div class="row wrap" style="margin-top:10px"><span class="mut sm" style="flex:1 1 320px">Or pick any week below and press <b>Sim until here</b>. You stop right before it; your matches use your current lineup.</span><span class="spacer"></span>'
+  +'<button class="btn" data-a="simto" data-w="'+(nxt+4)+'">+4 weeks</button><button class="btn" data-a="simto" data-w="'+(nxt+12)+'">+12 weeks</button></div></div>';
  return h+'<div class="card" style="padding:6px"><table><tr><th>Wk</th><th>Your matches</th><th></th></tr>'+rows+'</table></div>';
 };
 
@@ -74,4 +121,4 @@ function simUntil(w){
   });
  })();
 }
-ACT.simto=function(d){simUntil(+d.w);};
+ACT.simto=function(d){if(typeof closeModal==='function')closeModal();simUntil(+d.w);};

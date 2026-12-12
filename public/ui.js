@@ -87,7 +87,7 @@ function render(){
  '<div class="stat hd" style="width:96px"><b>'+Math.round(B.conf)+'%</b><span>Board</span>'+bar(B.conf)+'</div>'+
  '<div class="stat hd" style="width:96px"><b>'+Math.round(c.tc)+'</b><span>Team spirit</span>'+bar(c.tc)+'</div>'+
  '<div class="stat hd"><b class="'+(windowOpen()?'g':'mut')+'">'+(windowOpen()?windowName()+' window ('+windowLeft()+'w left)':'Window closed')+'</b><span>Transfers</span></div>'+
- '<div class="spacer"></div><button class="btn p" data-a="cont" style="padding:9px 18px;font-size:15px">'+cont+' ▶</button></div>';
+ '<div class="spacer"></div><button class="btn" data-a="simmenu" title="Simulate to the January window, your next PvP game, end of season…" style="padding:9px 12px;font-size:15px">⏩ Sim to…</button><button class="btn p" data-a="cont" style="padding:9px 18px;font-size:15px">'+cont+' ▶</button></div>';
  h+='<div id="nav">'+NAV.concat(G.mp?[['online','🌐','Online']]:[]).map(function(n){var b=n[0]==='inbox'?(pd||unread):0;return '<button class="nb '+(UI.screen===n[0]?'on':'')+'" data-a="go" data-s="'+n[0]+'"><i>'+n[1]+'</i><span>'+n[2]+'</span>'+(b?'<span class="badge">'+b+'</span>':'')+'</button>';}).join('')+'</div>';
  h+='<div id="main">'+SCR[UI.screen]()+'</div><div id="side">'+newsPanel()+'</div></div>';
  $('#root').innerHTML=h;

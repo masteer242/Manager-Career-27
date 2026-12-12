@@ -59,3 +59,11 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mu
 .lvbn{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;font-weight:800;padding:6px 16px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .lvbn.on{opacity:1}.lvbn.me{background:#0d6b3a}
 tr.sel{outline:2px solid var(--acc)}
+
+/* calendar: simulate-to targets */
+.simgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.simgrid .btn{text-align:left;padding:8px 10px;line-height:1.25}
+.simgrid .btn .sm{font-weight:400;margin-top:2px}
+.tag.pvp{color:#ffb347;border-color:#ffb347}
+tr.pvprow td{box-shadow:inset 3px 0 0 #ffb347}
+.calmark{margin-top:4px;font-size:11px;color:var(--acc)}
