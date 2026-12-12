@@ -113,6 +113,8 @@ function initFinance(c){
  c.sv=sv;c.tb=Math.max(0.8,sv*0.14);c.wb=Math.max(5,sw*1.07);c.ops=1.5+Math.min(25,sv*0.012);c.rev=8+sv*0.07;
  var r=c.rep;c.st={coach:clamp(Math.round(r/25+gauss()*0.6),1,5),physio:clamp(Math.round(r/25+gauss()*0.6),1,5),asst:clamp(Math.round(r/25+gauss()*0.6),1,5),ych:clamp(Math.round(r/26+gauss()*0.7),1,5),scouts:[],legends:[]};
  c.fac={tr:clamp(Math.round(r/22),1,5),yo:clamp(Math.round(r/22),1,5)};
+ var inf=(typeof CLUB_INFRA!=='undefined')&&CLUB_INFRA[c.raw];   /* elite clubs: see data5.js */
+ if(inf){['coach','physio','asst','ych'].forEach(function(k){c.st[k]=Math.max(c.st[k],inf.st);});c.fac.tr=Math.max(c.fac.tr,inf.fac);c.fac.yo=Math.max(c.fac.yo,inf.fac);}
 }
 function buildWorld(){
  var seen={};

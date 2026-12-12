@@ -705,8 +705,8 @@ function newGame(set,clubId,customs,mp){
  G.train={focus:'bal',int:'normal',indiv:[]};setTrain();
  G.lineup={fm:c.fm,xi:autoXI(c,c.fm),bench:[],ment:'bal',auto:true};
  var reg=REGOF[LG[c.lg].c]||'British Isles';
- var n=c.rep>=70?3:c.rep>=45?2:1;
- c.st.scouts=[];for(var i=0;i<n;i++){var sc=newScout(clamp(Math.round(c.rep/24+gauss()*0.5),1,5));sc.reg=i===0?reg:pick(Object.keys(REGIONS));c.st.scouts.push(sc);}
+ var n=c.rep>=70?3:c.rep>=45?2:1;if(typeof CLUB_INFRA!=='undefined'&&CLUB_INFRA[c.raw]&&CLUB_INFRA[c.raw].sc)n=Math.max(n,CLUB_INFRA[c.raw].sc.length);
+ c.st.scouts=[];for(var i=0;i<n;i++){var ab=clamp(Math.round(c.rep/24+gauss()*0.5),1,5),inf=(typeof CLUB_INFRA!=='undefined')&&CLUB_INFRA[c.raw];if(inf&&inf.sc&&inf.sc[i])ab=Math.max(ab,inf.sc[i]);var sc=newScout(ab);sc.reg=i===0?reg:pick(Object.keys(REGIONS));c.st.scouts.push(sc);}
  genScoutPool();
  c.wb=Math.max(c.wb,sumWage(c)*1.2);
  setObjectives();G.board.conf=65;

@@ -122,9 +122,35 @@
   'Shin Yamada,26,ST,71,72,','Chukwubuikem Ikwuemesi,24,ST,70,73,','Robin Mirisola,22,ST,69,75,','Abdoul Karim Traore,20,ST,67,75,','Kyan Vaesen,25,ST,68,71,'
  ].join(';');
 
- /* ---- ages corrected for the Spurs academy pair ---- */
- save('Tottenham',rows('Tottenham').map(function(r){var p=r.split(',');
+ /* ---- Tottenham: ratings/potential re-tuned for Dec 2026 (ovr, pot), ages and captains corrected ---- */
+ var SPURS={
+  'Jan Paul van Hecke':[83,85],'Micky van de Ven':[85,88],'Pedro Porro':[84,86],'Destiny Udogie':[81,86],
+  'Wilson Odobert':[79,86],'Mathys Tel':[78,87],'Junai Byfield':[69,88],'Mohammed Kudus':[83,87],'Sandro Tonali':[85,87],
+  'Xavi Simons':[83,88],'Savinho':[81,87],'Lucas Bergvall':[80,89],'Archie Gray':[80,89],'Antonin Kinsky':[78,86],
+  'Mateus Fernandes':[78,86],'Luca Williams-Barnett':[71,89]
+ };
+ save('Tottenham',rows('Tottenham').map(function(r){var p=r.split(','),t=SPURS[p[0]];
+  if(t){p[3]=String(t[0]);p[4]=String(Math.max(t[0],t[1]));}
   if(p[0]==='Luca Williams-Barnett'){p[1]='17';p[2]='LW';}
   if(p[0]==='Junai Byfield'){p[0]="Jun'ai Byfield";p[1]='18';}
+  if(p.length<6)p[5]='';
+  if((p[0]==='Micky van de Ven'||p[0]==='Pedro Porro')&&p[5].indexOf('K')<0)p[5]+='K';
   return p.join(',');}));
+
+ /* ---- prime-age players were given no room to grow (pot = ovr): give everyone 27 or under a small minimum ---- */
+ function minGap(age){return age<=19?8:age<=21?6:age<=23?4:age<=25?3:age<=27?2:0;}
+ Object.keys(STARS).forEach(function(c){save(c,rows(c).map(function(r){var p=r.split(','),age=+p[1],ov=+p[3],pot=+p[4],g=minGap(age);
+  if(g&&pot<ov+g){p[4]=String(Math.min(95,ov+g));}return p.join(',');}));});
 })();
+
+/* ---- staff, facilities and starting scouts for elite clubs (1-5 stars). Applied in initFinance / newGame.
+   st = head coach, physio, assistant, youth coach; fac = training ground and academy; sc = starting scouts' ability. ---- */
+var CLUB_INFRA={
+ 'Tottenham':{st:5,fac:5,sc:[5,5,4]},
+ 'Arsenal':{st:5,fac:5,sc:[5,4,4]},'Man City':{st:5,fac:5,sc:[5,5,4]},'Liverpool':{st:5,fac:5,sc:[5,4,4]},
+ 'Chelsea':{st:5,fac:5,sc:[5,4,4]},'Man United':{st:4,fac:5,sc:[4,4,4]},'Newcastle':{st:4,fac:4,sc:[4,4,3]},'Aston Villa':{st:4,fac:4,sc:[4,4,3]},
+ 'Real Madrid':{st:5,fac:5,sc:[5,5,4]},'Barcelona':{st:5,fac:5,sc:[5,5,4]},'Atletico Madrid':{st:5,fac:5,sc:[4,4,4]},
+ 'Bayern Munich':{st:5,fac:5,sc:[5,5,4]},'Borussia Dortmund':{st:4,fac:5,sc:[5,4,4]},'Bayer Leverkusen':{st:4,fac:5,sc:[4,4,4]},'RB Leipzig':{st:4,fac:5,sc:[5,4,4]},
+ 'Paris Saint-Germain':{st:5,fac:5,sc:[5,5,4]},'Inter':{st:5,fac:4,sc:[4,4,4]},'Juventus':{st:4,fac:5,sc:[4,4,4]},'AC Milan':{st:4,fac:4,sc:[4,4,4]},'Napoli':{st:4,fac:4,sc:[4,4,3]},
+ 'Benfica':{st:4,fac:5,sc:[5,4,4]},'Porto':{st:4,fac:4,sc:[4,4,4]},'Sporting CP':{st:4,fac:5,sc:[4,4,4]},'Ajax':{st:4,fac:5,sc:[4,4,4]},'PSV':{st:4,fac:4,sc:[4,4,3]}
+};
