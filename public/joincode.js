@@ -97,6 +97,8 @@ MP.accept=function(uid){
   MP.on=true;MP.listening=false;MP.keyN={};MP.pend={};
  }
  G.mp.friends.push({uid:uid,name:m.name,club:m.club});
+ /* someone kicked earlier and now accepted again */
+ if(MP.room&&MP.room.kicks&&MP.room.kicks[uid]){var ks=Object.assign({},MP.room.kicks);delete ks[uid];MP.room.kicks=ks;MP.upd(MP.ref(),{kicks:ks});}
  if(MP.wait)MP.wait.ties=MP.ties(MP.wait.t);
  /* the copy everyone starts from: the host also continues from the JSON copy, so both worlds are byte-identical */
  G.fx=null;var json=JSON.stringify(G);G=JSON.parse(json);_pidCache=null;
@@ -179,7 +181,7 @@ MP.adopt=function(W,r,me){
  G=W;G.fx=null;_pidCache=null;
  G.user=me.club;G.code=r.snap&&hm.code||MP.code;
  G.mp={code:MP.code,seed:r.seed,sync:r.sync||'week',me:MP.uid,friends:r.plist.filter(function(p){return p.uid!==MP.uid;}).map(function(p){return {uid:p.uid,name:p.name,club:p.club};}),
-       ghost:[],real:{},applied:{},base:hm.base||G.pid,lpid:Math.max(hm.lpid||0,900000000),joinT:r.snap.t};
+       ghost:[],real:{},applied:{},base:hm.base||G.pid,lpid:Math.max(hm.lpid||0,900000000),joinT:r.snap.t,joinedAt:Date.now()};
  MP.on=true;MP.keyN={};MP.pend={};MP.lobby=false;MP.jst=null;
  G.inbox=[];G.know={};G.shortlist=[];G.reports=[];G.cool=0;G.sl={};G.forceStart={};G.benchNext={};G.res=[];G.over=null;
  G.board=null;G.seasonSummary=null;G.lastReport=null;G.openRetreat=0;
@@ -248,3 +250,115 @@ Object.assign(ACT,{
 });
 
 render();
+
+/* ================= HOST CONTROLS: ready count, force continue, kick =================
+   Ready: with friends in the career, Continue waits for everybody (sync "every week") and shows "1 of N ready".
+   Force: the host can push the week on. Every friend whose game is open presses Continue automatically.
+   Kick: the host removes a manager. Their club goes back to the computer from a fixed week (the next week nobody
+   has played yet), so every world drops them at exactly the same point and stays identical. */
+MP.ALIVE=45000;
+MP.online=function(uid){var m=MP.members[uid];return !!(m&&Date.now()-(m.upd||0)<MP.ALIVE);};
+MP.readyCount=function(){
+ if(!G||!G.mp)return null;var t=tAbs()+1,n=1,r=MP.wait&&MP.wait.t===t?1:0;
+ G.mp.friends.forEach(function(f){n++;var m=MP.members[f.uid]||{};if((m.ready||0)>=t||(m.t||0)>=t)r++;});
+ return {r:r,n:n};
+};
+MP.paintReady=function(){
+ var b=document.querySelector('#top [data-a="cont"]');if(!b||!G||!G.mp||!G.mp.friends.length)return;
+ var rc=MP.readyCount();var s=b.querySelector('.rdy');if(!s){s=document.createElement('small');s.className='rdy';s.style.cssText='display:block;font-size:11px;opacity:.85';b.appendChild(s);}
+ s.textContent=rc.r+' of '+rc.n+' ready';
+};
+/* idle heartbeat, so the host can tell who has the game open */
+setInterval(function(){if(MP.on&&G&&G.mp&&MP.code&&!MP.wait&&!(typeof document!=='undefined'&&document.hidden))MP.putMe({});},15000);
+
+/* ---- kick ---- */
+MP.kick=function(uid){
+ if(!MP.isHost()||!G.mp)return;
+ var f=MP.friendOf?G.mp.friends.filter(function(x){return x.uid===uid;})[0]:null;if(!f)return;
+ /* first week nobody has played yet */
+ var kt=tAbs()+1;Object.keys(MP.members).forEach(function(u){var m=MP.members[u];if(m&&m.t!=null)kt=Math.max(kt,(m.t||0)+1);});
+ var kicks=Object.assign({},(MP.room&&MP.room.kicks)||{});/* a friend's club is only roughly simulated in the other worlds while a human runs it, so its players differ a
+    little from world to world. Send the host's copy of the club and squad, so it is the same everywhere from now on. */
+ var cl=C(f.club),pl={};cl.sq.forEach(function(id){if(G.players[id])pl[id]=G.players[id];});
+ kicks[uid]={t:kt,club:f.club,at:Date.now(),snap:JSON.stringify({c:cl,p:pl})};
+ var dec=Object.assign({},(MP.room&&MP.room.declined)||{});dec[uid]=Date.now();
+ var plist=((MP.room&&MP.room.plist)||[]).filter(function(p){return p.uid!==uid;});
+ if(MP.room){MP.room.kicks=kicks;MP.room.declined=dec;MP.room.plist=plist;}
+ MP.upd(MP.ref(),{kicks:kicks,declined:dec,plist:plist});
+ toast(f.name+' has been removed. '+C(f.club).nm+' is free again from week '+(kt-tAbs()+G.week)+'.');
+ if(MP.wait&&MP.applyKicks(MP.wait.t)){MP.wait.ties=MP.ties(MP.wait.t);MP.check();}
+ render();
+};
+/* drop kicked friends once the world reaches their kick week; returns true if the friend list changed */
+MP.applyKicks=function(t){
+ if(!G||!G.mp||!MP.room||!MP.room.kicks)return false;
+ var K=MP.room.kicks,before=G.mp.friends.length;
+ G.mp.friends=G.mp.friends.filter(function(f){var k=K[f.uid];if(!(k&&k.t<=t))return true;
+  if(k.snap){try{var s=JSON.parse(k.snap),old=G.clubs[k.club];
+   if(old)old.sq.forEach(function(id){if(!s.p[id]&&G.players[id]&&G.players[id].club===k.club)G.players[id].club=null;});
+   G.clubs[k.club]=s.c;Object.keys(s.p).forEach(function(id){G.players[id]=s.p[id];});_pidCache=null;}catch(e){console.error(e);}}
+  return false;});
+ if(G.mp.friends.length!==before){if(typeof saveGame==='function')saveGame();setTimeout(MP.refreshInfo,0);return true;}
+ return false;
+};
+MP.checkKicked=function(){
+ if(!G||!G.mp||!MP.room||!MP.room.kicks||!MP.room.kicks[MP.uid])return false;
+ if(MP.room.kicks[MP.uid].at<(G.mp.joinedAt||0))return false;   /* an old kick from before I re-joined */
+ if(MP.wait)MP.cancelWait();
+ MP.leave();G.code=MP.makeCode();
+ if(typeof toast==='function')toast('The host removed you from the career. It carries on here as a solo save.');
+ MP.listen();if(typeof saveGame==='function')saveGame();UI.screen='home';render();return true;
+};
+
+/* ---- force continue ---- */
+MP.force=function(){
+ if(!MP.isHost()||!G.mp)return;
+ var t=MP.wait?MP.wait.t:tAbs()+1;
+ MP.upd(MP.ref(),{force:{t:t,at:Date.now()}});if(MP.room)MP.room.force={t:t,at:Date.now()};
+ toast('Pushing everyone on to the next week…');
+};
+/* a friend whose game is open presses Continue by itself when the host forces the week */
+MP.checkForce=function(){
+ var F=MP.room&&MP.room.force;if(!F||!G||!G.mp||!MP.on||G.over)return;
+ if(tAbs()+1>F.t||MP.wait||advancing)return;
+ if(F.at<(G.mp.joinedAt||0))return;
+ if(UI.mq&&UI.mq.length){UI.mq=[];}
+ closeModal();toast('The host moved the week on');
+ kickoff();
+};
+
+/* hook into room / member updates and the end of each week */
+var _jcOnCareerRoom=MP.onCareerRoom;
+MP.onCareerRoom=function(){if(MP.checkKicked())return;_jcOnCareerRoom();setTimeout(MP.checkForce,0);};
+var _jcOnMembers=MP.onMembers;
+MP.onMembers=function(){_jcOnMembers();MP.paintReady();if(MP.wait)MP.showWait();};
+if(typeof afterWeek==='function'){var _jcAW2=afterWeek;afterWeek=function(){var r=_jcAW2.apply(this,arguments);MP.paintReady();setTimeout(MP.checkForce,50);return r;};}
+var _jcRender=render;render=function(){var r=_jcRender.apply(this,arguments);try{MP.paintReady();}catch(e){}return r;};
+
+/* waiting screen: N of M ready, who is online, host buttons */
+MP.showWait=function(h2hStage){
+ var w=MP.wait;if(!w||typeof openModal!=='function')return;
+ var rc=MP.readyCount(),host=MP.isHost(),list=MP.waiting(),waitU={};list.forEach(function(x){waitU[x.f.uid]=1;});
+ var rows=[{name:MP.myName(),club:G.user,me:1}].concat(G.mp.friends.map(function(f){return {name:f.name,club:f.club,uid:f.uid};})).map(function(x){
+  var ready=x.me||!waitU[x.uid],m=x.me?null:(MP.members[x.uid]||{}),on=x.me||MP.online(x.uid);
+  return '<div class="row" style="margin:6px 0">'+(ready?'<b class="g">✓</b>':'<span class="mut">…</span>')+'<b>'+esc(x.name)+(x.me?' (you)':'')+'</b><span class="mut sm">'+esc(C(x.club).nm)+'</span><span class="spacer"></span>'+
+   (x.me?'':'<span class="sm '+(on?'':'b')+'">'+(ready?'ready':(on?(m.week!=null?(m.year===G.year?'week '+m.week:seasonLabel(m.year)+' wk '+m.week):'not started'):'game closed'))+'</span>'+
+   (host?'<button class="btn sm d" data-a="mpkick" data-u="'+esc(x.uid)+'">Kick</button>':''))+'</div>';}).join('');
+ var note=(w.ties.some(function(x){return x.hh&&x.me;})?' <b>Your clubs meet this week</b>, both line-ups are locked in.':(w.ties.length?' A friend plays a cup or European tie this week. It is played once and shared so every world matches.':''));
+ openModal('<h2>'+rc.r+' of '+rc.n+' ready</h2><div class="mut sm" style="margin-bottom:8px">The week is played once everybody has pressed Continue.'+note+'</div>'+rows+
+  (!list.length?'<div class="sm" style="margin-top:6px">Everyone is ready. '+(h2hStage?'Waiting for the match result…':'Starting…')+'</div>':'')+
+  '<div class="row" style="margin-top:14px">'+(host&&list.length?'<button class="btn p" data-a="mpforce" title="Every friend whose game is open presses Continue automatically">Force continue</button>':'')+'<span class="spacer"></span><button class="btn" data-a="mpcancel">Cancel and keep editing</button></div>'+
+  (host&&list.some(function(x){return !MP.online(x.f.uid);})?'<div class="mut sm" style="margin-top:8px">Force continue only works for friends with the game open. Kick a friend whose game is closed to carry on without them; their club goes back to the computer.</div>':''));
+ var mx=document.querySelector('#mod .mx');if(mx)mx.style.display='none';
+};
+Object.assign(ACT,{
+ mpforce:function(){MP.force();},
+ mpkick:function(d){var f=G.mp.friends.filter(function(x){return x.uid===d.u;})[0];if(!f)return;if(twice('kick'+d.u,'Press Kick again to remove '+f.name+'. '+C(f.club).nm+' goes back to the computer.'))MP.kick(d.u);}
+});
+/* kick buttons on the Online screen for the host */
+var _jcScrOnline=SCR.online;
+SCR.online=function(){
+ var h=_jcScrOnline();if(!G.mp||!MP.isHost())return h;
+ G.mp.friends.forEach(function(f){h=h.replace('<td><b>'+esc(f.name)+'</b>','<td><b>'+esc(f.name)+'</b> <button class="btn sm d" data-a="mpkick" data-u="'+esc(f.uid)+'">Kick</button>'+(MP.online(f.uid)?'':' <span class="b sm">game closed</span>'));});
+ return h;
+};

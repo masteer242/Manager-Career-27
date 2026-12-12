@@ -248,7 +248,8 @@ MP.applyTr=function(t){
 /* ---- gate: called before every simulated week ---- */
 MP.gate=function(){
  if(!MP.on||!G.mp)return Promise.resolve(true);
- var t=tAbs()+1,ties=MP.ties(t);
+ var t=tAbs()+1;if(MP.applyKicks)MP.applyKicks(t);
+ var ties=MP.ties(t);
  if(!MP.needBarrier(t,ties)){
   MP.sendTr(t);MP.applyTr(t);
   return Promise.resolve(true);
@@ -305,6 +306,7 @@ MP.waiting=function(){
 };
 MP.check=function(){
  var w=MP.wait;if(!w){return;}
+ if(MP.applyKicks&&MP.applyKicks(w.t))w.ties=MP.ties(w.t);
  if(MP.waiting().length){MP.showWait();return;}
  /* every friend has written their transfers for this week (and their result for last week) before marking
     ready, but those can reach us a moment after the "ready" flag itself: wait until they have arrived */
