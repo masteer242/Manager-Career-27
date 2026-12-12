@@ -67,3 +67,6 @@ tr.sel{outline:2px solid var(--acc)}
 .tag.pvp{color:#ffb347;border-color:#ffb347}
 tr.pvprow td{box-shadow:inset 3px 0 0 #ffb347}
 .calmark{margin-top:4px;font-size:11px;color:var(--acc)}
+
+.tacgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}.tacside{padding:10px;margin:0}.tacside select{max-width:175px;font-size:12px;padding:5px 6px}.tacpool{max-height:430px;overflow:auto;margin-top:4px}.tacpool tr.sel td{background:#10261f}
+@media(max-width:900px){.tacgrid{grid-template-columns:1fr}}

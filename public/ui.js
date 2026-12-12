@@ -94,7 +94,11 @@ function render(){
  '<div class="spacer"></div><button class="btn" data-a="simmenu" title="Simulate to the January window, your next PvP game, end of season…" style="padding:9px 12px;font-size:15px">⏩ Sim to…</button><button class="btn p" data-a="cont" style="padding:9px 18px;font-size:15px">'+cont+' ▶</button></div>';
  h+='<div id="nav">'+NAV.concat([['online','🌐',G.mp?'Online':'Friends']]).map(function(n){var b=n[0]==='inbox'?(pd||unread):n[0]==='online'?MP.requests().length:0;return '<button class="nb '+(UI.screen===n[0]?'on':'')+'" data-a="go" data-s="'+n[0]+'"><i>'+n[1]+'</i><span>'+n[2]+'</span>'+(b?'<span class="badge">'+b+'</span>':'')+'</button>';}).join('')+'</div>';
  h+='<div id="main">'+SCR[UI.screen]()+'</div><div id="side">'+newsPanel()+'</div></div>';
- $('#root').innerHTML=h;
+ /* keep the scroll position when the same screen is redrawn (e.g. clicking options on the tactics page) */
+ var mo=document.getElementById('main'),so=document.getElementById('side'),same=UI.lastScr===UI.screen,ms=same&&mo?mo.scrollTop:0,ss=so?so.scrollTop:0,ws=same?(window.scrollY||0):0,ts=same?document.querySelector('.tacpool'):null,tps=ts?ts.scrollTop:0;
+ $('#root').innerHTML=h;UI.lastScr=UI.screen;
+ if(same){var m2=document.getElementById('main');if(m2)m2.scrollTop=ms;if(ws&&window.scrollTo)window.scrollTo(0,ws);var t2=document.querySelector('.tacpool');if(t2&&tps)t2.scrollTop=tps;}
+ var s2=document.getElementById('side');if(s2)s2.scrollTop=ss;
 }
 function newsPanel(){
  var ic={transfer:'🔁',result:'⚽',cup:'🏆',eu:'⭐',club:'🏠',season:'📅',board:'👔',rumour:'💬'};
@@ -175,18 +179,28 @@ SCR.tactics=function(){
  rows.forEach(function(n,r){for(var k=0;k<n;k++){var i=idx++,y=92-r*(80/(rows.length-1)),x=(k+1)/(n+1)*100,p=xi[i]?P(xi[i]):null,e=p?Math.round(eff(p,slots[i],c,L.roles&&L.roles[i])):0;
   pits+='<div class="slot '+(UI.selSlot===i?'sel':'')+'" style="left:'+x+'%;top:'+y+'%" data-a="slot" data-i="'+i+'"><div class="dot" style="'+(p&&pen(p.pos,slots[i])>5?'border-color:var(--warn)':'')+'">'+(p?Math.round(p.ovr):'?')+'</div><div class="nm">'+(p?esc(p.nm.split(' ').slice(-1)[0]):'empty')+'</div><div class="nm mut">'+(L.roles&&L.roles[i]?roleName(slots[i],L.roles[i]):slots[i])+(p?' · eff '+e:'')+'</div></div>';}});
  var tr=teamR(c,{xi:xi,fm:fm,ment:L.ment||'bal',roles:L.roles,tac:tacOf(L)});
- h+='<div class="pitch">'+pits+'</div><div class="row wrap"><span class="pill">ATT '+Math.round(tr.att)+'</span><span class="pill">MID '+Math.round(tr.mid)+'</span><span class="pill">DEF '+Math.round(tr.def)+'</span><span class="pill">Team spirit '+Math.round(c.tc)+'</span><span class="pill" title="How used the squad is to this formation and these instructions">Tactical comfort '+tr.cmf+'%</span><span class="mut sm">'+(UI.selSlot!=null?'Select a player below for the '+slots[UI.selSlot]+' slot':'Click a slot, then a player')+'</span></div>';
- if(UI.selSlot!=null){var sp=slots[UI.selSlot],cr=(L.roles||[])[UI.selSlot]||roleKeys(sp)[0];
-  var sp_p=xi[UI.selSlot]?P(xi[UI.selSlot]):null;
-  h+='<div class="card" style="padding:10px;margin-top:10px"><b>Role for the '+sp+' slot</b>'+(sp_p?' <span class="mut sm">· effective rating of '+esc(sp_p.nm)+' in each role</span>':'')+'<div class="row wrap" style="margin-top:6px">'+roleKeys(sp).map(function(k){return '<button class="btn '+(cr===k?'p':'')+'" data-a="role" data-k="'+k+'">'+roleName(sp,k)+(sp_p?' <b>'+Math.round(eff(sp_p,sp,c,k))+'</b>':'')+'</button>';}).join('')+'</div><div class="mut sm" style="margin-top:6px">'+roleHint(roleMod(sp,cr))+' A player suits a role more or less depending on his attributes (pace, shooting, passing, dribbling, defending, physical).</div></div>';}
+ var left='<div class="pitch">'+pits+'</div><div class="row wrap"><span class="pill">ATT '+Math.round(tr.att)+'</span><span class="pill">MID '+Math.round(tr.mid)+'</span><span class="pill">DEF '+Math.round(tr.def)+'</span><span class="pill">Team spirit '+Math.round(c.tc)+'</span><span class="pill" title="How used the squad is to this formation and these instructions">Tactical comfort '+tr.cmf+'%</span></div>';
+ /* right-hand column: roles for the whole XI, or (with a slot picked) that slot's roles and the players for it */
+ var right='';
+ if(UI.selSlot==null){
+  right='<div class="card tacside"><div class="row"><b>Starting XI &amp; roles</b><span class="spacer"></span><span class="mut sm">Click a slot or a row to change the player</span></div><table>'+slots.map(function(s,i){var p=xi[i]?P(xi[i]):null,cr=(L.roles||[])[i]||roleKeys(s)[0];
+   return '<tr><td class="cl" data-a="slot" data-i="'+i+'">'+pb(s)+'</td><td class="cl" data-a="slot" data-i="'+i+'">'+(p?esc(p.nm):'<span class="mut">empty</span>')+'</td><td>'+(p?ob(Math.round(eff(p,s,c,cr))):'')+'</td><td><select data-c="xrole" data-i="'+i+'">'+roleKeys(s).map(function(k){return '<option value="'+k+'" '+(cr===k?'selected':'')+'>'+roleName(s,k)+(p?' ('+Math.round(eff(p,s,c,k))+')':'')+'</option>';}).join('')+'</select></td></tr>';}).join('')+'</table><div class="mut sm" style="margin-top:6px">The number is the player\'s effective rating in that role: it depends on his attributes (pace, shooting, passing, dribbling, defending, physical).</div></div>';
+ }else{
+  var sp=slots[UI.selSlot],cr=(L.roles||[])[UI.selSlot]||roleKeys(sp)[0],sp_p=xi[UI.selSlot]?P(xi[UI.selSlot]):null;
+  right='<div class="card tacside"><div class="row"><b>'+sp+' slot</b><span class="mut sm">'+(sp_p?esc(sp_p.nm):'empty')+'</span><span class="spacer"></span><button class="btn sm" data-a="slot" data-i="'+UI.selSlot+'">Done ✕</button></div>'+
+   '<div class="sm" style="margin-top:8px"><b>Role</b>'+(sp_p?' <span class="mut">· his rating in each role</span>':'')+'</div><div class="row wrap" style="margin-top:4px">'+roleKeys(sp).map(function(k){return '<button class="btn sm '+(cr===k?'p':'')+'" data-a="role" data-k="'+k+'">'+roleName(sp,k)+(sp_p?' <b>'+Math.round(eff(sp_p,sp,c,k))+'</b>':'')+'</button>';}).join('')+'</div><div class="mut sm" style="margin:4px 0 8px">'+roleHint(roleMod(sp,cr))+'</div>';
+  var inx={};xi.forEach(function(i){if(i)inx[i]=1;});
+  var pool=squad(c).sort(function(a,b){return eff(b,sp,c,cr)-eff(a,sp,c,cr);});
+  right+='<div class="sm"><b>Pick a player</b> <span class="mut">· sorted by rating as '+esc(roleName(sp,cr))+'</span></div><div class="tacpool"><table><tr><th>Pos</th><th>Name</th><th>OVR</th><th>As '+sp+'</th><th>Fit</th><th></th></tr>'+pool.map(function(p){var ok=avail(p);return '<tr class="'+(ok?'cl':'')+(xi[UI.selSlot]===p.id?' sel':'')+'" '+(ok?'data-a="assign" data-id="'+p.id+'"':'style="opacity:.45"')+'><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td><b>'+Math.round(eff(p,sp,c,cr))+'</b></td><td>'+bar(p.fit)+'</td><td class="sm">'+(xi[UI.selSlot]===p.id?'<span class="a">Here</span>':inx[p.id]?'<span class="a">Starting</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div></div>';
+ }
+ h+='<div class="tacgrid"><div>'+left+'</div><div>'+right+'</div></div>';
  var T=tacOf(L);
  h+='<div class="card" style="padding:10px;margin-top:10px"><div class="row wrap"><b>Team instructions</b><span class="spacer"></span><span class="sm">Formation comfort <b>'+famOf(c,fm)+'%</b> · Instruction comfort <b>'+tacFam(c,L.tac)+'%</b></span></div>'+
   '<div class="mut sm" style="margin:4px 0 8px">Comfort grows every match you play with the same shape and instructions (faster with Tactical cohesion training) and fades slowly for ones you stop using. Similar formations share some comfort. Low comfort costs up to 3-4 points on every line; full comfort adds about 2.</div>'+
   '<div class="grid g2">'+TAC_OPTS.map(function(q){var k=q[0],cur=T[k],o=q[2].filter(function(x){return x[0]===cur;})[0];
    return '<div><div class="sm"><b>'+q[1]+'</b></div><div class="seg" style="margin:4px 0">'+q[2].map(function(x){var f=(c.tf&&c.tf[k+':'+x[0]]!=null)?c.tf[k+':'+x[0]]:tfDefault(k,x[0]);return '<button data-a="tac" data-k="'+k+'" data-v="'+x[0]+'" class="'+(cur===x[0]?'on':'')+'" title="Comfort '+Math.round(f)+'%">'+x[1]+'</button>';}).join('')+'</div><div class="mut sm">'+o[2]+'</div></div>';}).join('')+'</div></div>';
- var inx={};xi.forEach(function(i){if(i)inx[i]=1;});var sl=UI.selSlot!=null?slots[UI.selSlot]:null,slr=UI.selSlot!=null?(L.roles||[])[UI.selSlot]:null;
- var pool=squad(c).sort(function(a,b){return sl?eff(b,sl,c,slr)-eff(a,sl,c,slr):b.ovr-a.ovr;});
- h+='<div class="card" style="padding:6px;margin-top:10px"><table><tr><th>Pos</th><th>Name</th><th>OVR</th>'+(sl?'<th>As '+sl+'</th>':'')+'<th>Fit</th><th>Form</th><th>Chem</th><th></th></tr>'+pool.map(function(p){var ok=avail(p);return '<tr class="'+(ok?'cl':'')+'" '+(ok?'data-a="assign" data-id="'+p.id+'"':'style="opacity:.45"')+'><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td>'+(sl?'<td>'+Math.round(eff(p,sl,c,slr))+'</td>':'')+'<td>'+bar(p.fit)+'</td><td>'+(p.form>=3?'<span class="g">▲</span>':p.form<=-3?'<span class="b">▼</span>':'●')+'</td><td>'+bar(p.chem)+'</td><td class="sm">'+(inx[p.id]?'<span class="a">Starting</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div>';
+ var inx2={};xi.forEach(function(i){if(i)inx2[i]=1;});
+ h+='<div class="card" style="padding:6px;margin-top:10px"><div class="sm" style="padding:4px 6px"><b>Full squad</b></div><table><tr><th>Pos</th><th>Name</th><th>OVR</th><th>Fit</th><th>Form</th><th>Chem</th><th></th></tr>'+squad(c).sort(function(a,b){return b.ovr-a.ovr;}).map(function(p){return '<tr class="cl" data-a="pl" data-id="'+p.id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td><td>'+(p.form>=3?'<span class="g">▲</span>':p.form<=-3?'<span class="b">▼</span>':'●')+'</td><td>'+bar(p.chem)+'</td><td class="sm">'+(inx2[p.id]?'<span class="a">Starting</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div>';
  return h;
 };
 function roleHint(o){var t=[];if(o.a)t.push((o.a>0?'+':'')+'attack');if(o.m)t.push((o.m>0?'+':'')+'midfield');if(o.d)t.push((o.d>0?'+':'')+'defence');if(o.gw)t.push(o.gw>1?'more goals':'fewer goals');if(o.aw)t.push(o.aw>1?'more assists':'fewer assists');return t.length?'Effect: '+t.join(', '):'Standard role, no changes.';}
@@ -520,6 +534,7 @@ document.addEventListener('change',function(e){
  else if(c==='cslot'){UI.setup.cu.slot=+t.value;startScreen();}
  else if(c==='cname'){UI.setup.cu.name=t.value;}
  else if(c==='openpot'){UI.setup.set.openPot=t.checked;}
+ else if(c==='xrole'){var L=G.lineup;if(!L.roles)L.roles=[];L.roles[+t.dataset.i]=t.value;render();}
  else if(c==='fm'){var L=G.lineup;L.fm=t.value;U().fm=t.value;L.roles=[];L.xi=autoXI(U(),t.value);render();}
  else if(c==='ts'){if(UI.ts[t.dataset.k]===t.value)return;UI.ts[t.dataset.k]=t.value;var r=$('#tres');if(r)r.innerHTML=playerTable(searchPlayers());}
  else if(c==='lgv'){UI.lgView=t.value;render();}
