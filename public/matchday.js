@@ -39,10 +39,11 @@ function mdView(res){
  if(!res.lv)return null;
  return mdStrip(Object.assign({},res.lv,{h:res.h,a:res.a,ev:res.ev,gh:res.gh,ga:res.ga}));
 }
-function mdPack(res,half){
+/* the match as far as minute upTo (only what can no longer change is sent) */
+function mdPack(res,upTo){
  var v=mdSlim(res);v.h=res.h;v.a=res.a;
- v.ev=res.ev.filter(function(e){return !half||e.m<=45;}).map(function(e){return {m:e.m,t:e.t,c:e.c,k:e.k,p:e.p,pn:e.pn,asn:e.asn||null,txt:e.txt};});
- if(!half){v.gh=res.gh;v.ga=res.ga;}
+ v.ev=res.ev.filter(function(e){return e.m<=upTo;}).map(function(e){return {m:e.m,t:e.t,c:e.c,k:e.k,p:e.p,pn:e.pn,asn:e.asn||null,txt:e.txt};});
+ if(upTo>=95){v.gh=res.gh;v.ga=res.ga;}
  return v;
 }
 
@@ -129,20 +130,25 @@ function mdPlayMine(){
   lvStart({hc:C(g.h),ac:C(g.a),A:MD.h2h,L:null,nm:MD.h2h.nm,addEv:mdAddEv(),tick:mdTick,end:end,htTxt:'You are playing a friend, so both line-ups are locked in. The second half starts in a moment.'});
   return;
  }
- if(post)MP.put(MP.ref('x/'+MD.t+'_lv_'+MP.uid),{t:MD.t,uid:MP.uid,fin:0,v:mdPack(MD.L.A,true)});
- lvStart({hc:C(g.h),ac:C(g.a),A:MD.L.A,L:MD.L,addEv:mdAddEv(),tick:mdTick,end:end,
-  on2:function(res){if(post)MP.put(MP.ref('x/'+MD.t+'_lv_'+MP.uid),{t:MD.t,uid:MP.uid,fin:1,v:mdPack(res,false)});}});
+ /* watchers get the match in parts: everything up to the minute I have reached (changes can only alter what comes later) */
+ var lp=-1,send=function(res,upTo,fin){if(!post)return;lp=upTo;MP.put(MP.ref('x/'+MD.t+'_lv_'+MP.uid),{t:MD.t,uid:MP.uid,upTo:upTo,fin:fin?1:0,v:mdPack(res,fin?95:upTo)});};
+ send(MD.L.A,0,false);
+ lvStart({hc:C(g.h),ac:C(g.a),A:MD.L.A,L:MD.L,addEv:mdAddEv(),end:function(res){send(res,95,true);end(res);},
+  tick:function(m,ph){mdTick(m,ph);var u=LV.pm||0;if(ph!==3&&(u>=lp+5||(ph===1&&lp<45)))send(LV.res,ph===1?45:u,false);},
+  onChange:function(res,M){send(res,M,false);}});
 }
 /* a friend's game: from the shared head-to-head result, or from what its manager posted */
 function mdDoc(g){
  if(!MP.xdocs)return null;
  if(g.hh){
   var d=MP.xdocs[MD.t+'_'+g.h+'_'+g.a+'_0_res'];if(!d)return null;
-  if(!MD.docs[g.h])MD.docs[g.h]={fin:1,v:mdView(JSON.parse(d.json))};
+  if(!MD.docs[g.h])MD.docs[g.h]={fin:1,upTo:95,v:mdView(JSON.parse(d.json))};
   return MD.docs[g.h];
  }
  var x=MP.xdocs[MD.t+'_lv_'+g.uid];if(!x||!x.v)return null;
- var c=MD.docs[g.h];if(!c||(!c.fin&&x.fin))c=MD.docs[g.h]={fin:!!x.fin,v:x.v};
+ var c=MD.docs[g.h];
+ if(!c||(!c.fin&&(x.fin||x.upTo!==c.upTo||x.v.ev.length!==c.v.ev.length)))c=MD.docs[g.h]={fin:!!x.fin,upTo:x.fin?95:(x.upTo||0),v:x.v};
+ if(!c.fin&&mdGone(g))c.fin=true;   /* they have played the week without sending the rest */
  return c;
 }
 function mdGone(g){return !!(g.uid&&MP.passed&&MP.passed(g.uid,MD.t));}
@@ -159,10 +165,8 @@ function mdWatch(g){
   return;
  }
  mdOpen(g,'watching '+(g.who||'your friend'));
- var cfg={hc:C(g.h),ac:C(g.a),A:d.v,L:null,nm:d.v.nm,addEv:mdAddEv(),tick:mdTick,end:function(res){g.res=res;mdAfter(g);}};
- if(!d.fin){var t0=Date.now();cfg.need2=function(){var x=mdDoc(g);if(x&&x.fin)return x.v;
-  /* never stuck at half time: if the second half doesn't arrive, the watcher just sees the first half */
-  return mdGone(g)||Date.now()-t0>120000?x.v:null;};cfg.waitTxt=(g.who||'Your friend')+' is giving the team talk…';}
+ var cfg={hc:C(g.h),ac:C(g.a),A:d.v,L:null,nm:d.v.nm,addEv:mdAddEv(),tick:mdTick,end:function(res){g.res=res;mdAfter(g);},
+  feed:function(){return mdDoc(g);},waitTxt:'Waiting for '+(g.who||'your friend')+' (making changes, or a moment behind)…'};
  lvStart(cfg);
 }
 function mdPick(list){
@@ -199,8 +203,9 @@ function mdGoalsTo(r,m){var s={h:0,a:0};(r&&r.ev||[]).forEach(function(e){if(e.t
 function mdKnown(g){
  if(g.res)return {r:g.res,fin:1};
  if(g.pre)return {r:g.pre,fin:1};
- if(g.me){if(MD.h2h)return {r:MD.h2h,fin:1};if(MD.L&&LV&&MD.view===g)return {r:LV.res,fin:LV.ph>=2};return null;}
- var d=mdDoc(g);return d?{r:d.v,fin:d.fin}:null;
+ if(MD.view===g&&LV)return {r:LV.res,fin:0,upTo:LV.pm||0};
+ if(g.me)return MD.h2h?{r:MD.h2h,fin:1,upTo:95}:null;
+ var d=mdDoc(g);return d?{r:d.v,fin:d.fin,upTo:d.upTo}:null;
 }
 function mdChip(g){
  var st,sc='v',cls='mdg'+(g.me?' me':'')+(g.hum&&!g.me?' fr':'')+(MD.view===g?' on':'');
@@ -209,7 +214,7 @@ function mdChip(g){
   if(k&&k.fin){var z=mdGoalsTo(k.r,99);sc=z.h+'-'+z.a;st='FT';}else{st=g.me?'Later':'FT';sc='?';}
  }else if(g.slot===MD.cur){
   var mm=Math.floor(MD.m),cap=MD.ph<2?45:95;
-  if(k){var y=mdGoalsTo(k.r,Math.min(mm,k.fin?cap:45));sc=y.h+'-'+y.a;}else sc='–';
+  if(k){var y=mdGoalsTo(k.r,Math.min(mm,cap,k.fin?99:k.upTo));sc=y.h+'-'+y.a;}else sc='–';
   st=MD.ph===1?'HT':MD.ph===3?'FT':(mm>=90?'90+\'':mm+'\'');cls+=MD.ph===3?'':' live';
  }else{st=koName(g.slot);}
  var nm=function(id){var c=C(id);return esc(c.nm.length>13?c.nm.slice(0,12)+'…':c.nm);};

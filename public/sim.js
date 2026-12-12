@@ -182,15 +182,21 @@ function liveStart(f){
  var hc=C(f.h),ac=C(f.a),sn=liveSnap(hc.sq.concat(ac.sq).filter(function(id){return G.players[id];}));
  var A=playMatch0(hc,ac,{});
  liveRestore(sn);
- return {A:A,h:f.h,a:f.a};
+ return {A:A,cur:A,h:f.h,a:f.a};
 }
-function liveFinish(L,ht){
- var A=L.A,res;
- var changed=ht&&((ht.subs&&ht.subs.length)||(ht.fm&&ht.fm!==A.fh)||ht.ment||ht.roles||ht.tac);
+/* a change during the match (subs, shape, mentality, instructions, roles, a touchline shout) at minute ht.at:
+   everything up to that minute is kept exactly, the rest is played again. Nothing is written to the players
+   until the final whistle (liveFinish), so several changes in one match never count an injury or card twice. */
+function liveChange(L,ht){
+ var hc=C(L.h),ac=C(L.a),sn=liveSnap(hc.sq.concat(ac.sq).filter(function(id){return G.players[id];}));
+ var o={A:L.cur,us:1,at:ht.at,subs:ht.subs,fm:ht.fm,ment:ht.ment,roles:ht.roles,tac:ht.tac,sh:ht.sh};
+ var res;try{res=playMatch0(hc,ac,{ht:o});}finally{liveRestore(sn);}
+ L.cur=res;return res;
+}
+function liveFinish(L){
+ var res=L.cur||L.A;
  /* online, a computer club's injuries and cards from my match stay out of the shared world (as in playMatch) */
- var mine=function(e){return !(MP.on&&G.mp)||e.c===G.user;};
- if(!changed){res=A;mutateFrom(A.ev.filter(mine));}
- else{res=playMatch0(C(L.h),C(L.a),{ht:{A:A,us:1,subs:ht.subs,fm:ht.fm,ment:ht.ment,roles:ht.roles,tac:ht.tac}});mutateFrom(A.ev.filter(function(e){return e.m<=45&&mine(e);}));}
+ mutateFrom(res.ev.filter(function(e){return !(MP.on&&G.mp)||e.c===G.user;}));
  LIVEPRE={h:L.h,a:L.a,res:res};
  return res;
 }
@@ -209,11 +215,15 @@ function playMatch(hc,ac,o){
 function playMatch0(hc,ac,o){
  o=o||{};
  var hu=hc.id===G.user,au=ac.id===G.user;
- var HT=o.ht;
+ var HT=o.ht,M=HT?Math.max(1,Math.min(88,HT.at||45)):0,FR=(90-M)/90;   /* re-simulated from minute M: FR of the game is left */
  var hl=lineupFor(hc,hu),al=lineupFor(ac,au);
- if(HT){hl={xi:HT.A.xh,bench:HT.A.bh,fm:HT.A.fh,ment:hl.ment,roles:hl.roles,tac:hl.tac};al={xi:HT.A.xa,bench:HT.A.ba,fm:HT.A.fa,ment:al.ment,roles:al.roles,tac:al.tac};}
+ if(HT){
+  /* carry on from the match as it stands (it may already have been changed earlier) */
+  var luOf=function(k,xi,bn,fm0,l0){var sl=HT.A.S&&HT.A.S[k]&&HT.A.S[k].lu||{};return {xi:xi,bench:bn,fm:HT.A.fm2?HT.A.fm2[k]:fm0,ment:sl.ment||l0.ment,roles:sl.roles||l0.roles,tac:sl.tac||l0.tac};};
+  hl=luOf('h',HT.A.xh,HT.A.bh,HT.A.fh,hl);al=luOf('a',HT.A.xa,HT.A.ba,HT.A.fa,al);
+ }
  var neutral=o.neutral;
- var ev=HT?HT.A.ev.filter(function(e){return e.m<=45;}):[],rat={},mins={},state={};
+ var ev=HT?HT.A.ev.filter(function(e){return e.m<=M;}):[],rat={},mins={},state={};
  function side(c,lu,cl){
   var slots=FORM[lu.fm],on=[];
   lu.xi.forEach(function(id,i){if(id)on.push({id:id,pos:slots[i],from:0,to:95,role:lu.roles&&lu.roles[i],si:i});});
@@ -223,7 +233,7 @@ function playMatch0(hc,ac,o){
  /* second half after a half-time pause: first-half events are kept exactly, the rest is re-simulated */
  function htSide(k,c,lu){
   var Ao=HT.A.S[k],us=c.id===G.user&&HT.us,on=[],ids={};
-  Ao.on.forEach(function(x){if(x.from<=45){on.push({id:x.id,pos:x.pos,from:x.from,to:x.to>45?95:x.to,sub:x.sub,po:x.po,role:x.role,si:x.si});ids[x.id]=1;}});
+  Ao.on.forEach(function(x){if(x.from<=M){on.push({id:x.id,pos:x.pos,from:x.from,to:x.to>M?95:x.to,sub:x.sub,po:x.po,role:x.role,si:x.si});ids[x.id]=1;}});
   var s={c:c,lu:{xi:lu.xi,bench:lu.bench,fm:lu.fm,ment:lu.ment,roles:lu.roles,tac:lu.tac},on:on,bench:lu.bench.filter(function(id){return !ids[id];}),subs:0,out:{}};
   on.forEach(function(x){if(x.sub)s.subs++;});
   var userSubs=0;
@@ -231,8 +241,8 @@ function playMatch0(hc,ac,o){
    (HT.subs||[]).forEach(function(sb){
     var ent=on.filter(function(x){return x.id===sb.out&&x.to===95;})[0],bi=s.bench.indexOf(sb.in);
     if(!ent||bi<0||s.subs>=5)return;
-    ent.to=46;s.bench.splice(bi,1);on.push({id:sb.in,pos:ent.pos,from:46,to:95,sub:1,po:ent.id,si:ent.si});s.subs++;userSubs++;
-    ev.push({m:46,t:'S',c:c.id,p:sb.in,pn:G.players[sb.in].nm,po:ent.id,pon:G.players[ent.id].nm,txt:G.players[sb.in].nm+' replaces '+G.players[ent.id].nm});
+    ent.to=M+1;s.bench.splice(bi,1);on.push({id:sb.in,pos:ent.pos,from:M+1,to:95,sub:1,po:ent.id,si:ent.si});s.subs++;userSubs++;
+    ev.push({m:M+1,t:'S',c:c.id,p:sb.in,pn:G.players[sb.in].nm,po:ent.id,pon:G.players[ent.id].nm,txt:G.players[sb.in].nm+' replaces '+G.players[ent.id].nm});
    });
    if(HT.fm&&HT.fm!==lu.fm){
     var cur=on.filter(function(x){return x.to===95;}),sN=FORM[HT.fm],free=cur.slice();
@@ -253,6 +263,7 @@ function playMatch0(hc,ac,o){
   var on=s.on,bench=s.bench,c=s.c;
   var wants=[ri(55,68),ri(62,75),ri(70,82)];
   wants.forEach(function(mn){
+   if(HT){if(mn<=M)mn=M+1+Math.floor((mn-55)/4);if(mn>88)return;}   /* re-simulated: only later changes */
    if(s.subs>=3||!bench.length)return;
    var cand=on.filter(function(x){return x.to===95&&x.pos!=='GK';});
    if(!cand.length)return;
@@ -265,20 +276,21 @@ function playMatch0(hc,ac,o){
  }
  var S=HT?{h:htSide('h',hc,hl),a:htSide('a',ac,al)}:{h:side(hc,hl),a:side(ac,al)};
  var hr=HT?teamR(hc,S.h.lu,ht11(S.h)):teamR(hc,hl),ar=HT?teamR(ac,S.a.lu,ht11(S.a)):teamR(ac,al);
+ if(HT&&HT.us&&HT.sh){var ur=hu?hr:au?ar:null,sh=HT.sh;if(ur){ur.att+=sh.att||0;ur.mid+=sh.mid||0;ur.def+=sh.def||0;ur.card=(ur.card||1)*(sh.card||1);}}
  var htac=hr.tac,atac=ar.tac;tacMatchup(hr,htac,atac);tacMatchup(ar,atac,htac);
  var pace=(hr.pace||1)*(ar.pace||1);
  var lh=1.16*Math.exp((hr.att-ar.def)/31+(hr.mid-ar.mid)/90)*(neutral?1:1.1);
  var la=1.16*Math.exp((ar.att-hr.def)/31+(ar.mid-hr.mid)/90)*(neutral?1:0.92);
  lh*=pace;la*=pace;
- if(HT){lh*=0.5;la*=0.5;}
+ if(HT){lh*=FR;la*=FR;}
  function onAt(s,m){return s.on.filter(function(x){return x.from<=m&&x.to>m;});}
  /* injuries */
  ['h','a'].forEach(function(k){
   var s=S[k];s.on.slice().forEach(function(x){
-   if(HT&&x.to<=46)return;
-   var p=G.players[x.id];var pr=(HT?0.5:1)*0.0085*p.ip*(1+(100-p.fit)/140)*(s.c.id===G.user?(G.train?G.train.injMul:1):1)*(1-(s.c.st.physio-1)*0.05);
+   if(HT&&x.to<=M+1)return;
+   var p=G.players[x.id];var pr=(HT?FR:1)*0.0085*p.ip*(1+(100-p.fit)/140)*(s.c.id===G.user?(G.train?G.train.injMul:1):1)*(1-(s.c.st.physio-1)*0.05);
    if(R()<pr){
-    var m=ri(Math.max(HT?47:1,x.from+1),90);if(m>=x.to)return;
+    var m=ri(Math.max(HT?M+2:1,x.from+1),90);if(m>=x.to)return;
     var rem=x.to;x.to=m;p.injNew=1;
     var len=pickInj();ev.push({m:m,t:'I',c:s.c.id,p:p.id,pn:p.nm,len:len.w,iw:len.w,in:len.n,txt:p.nm+' goes off injured ('+len.n+')'});
     p.inj=len.w;p.injN=len.n;
@@ -291,8 +303,8 @@ function playMatch0(hc,ac,o){
  var redAt={h:null,a:null},sentOff={};
  var cardList=[];
  ['h','a'].forEach(function(k){
-  var n=poisson((HT?0.85:1.7)*((k==='h'?hr:ar).card||1));for(var q=0;q<n;q++)cardList.push({k:k,m:ri(HT?46:5,92),t:'Y'});
-  if(R()<(HT?0.015:0.03)*((k==='h'?hr:ar).card||1))cardList.push({k:k,m:ri(HT?46:10,90),t:'X'});
+  var n=poisson((HT?1.7*FR:1.7)*((k==='h'?hr:ar).card||1));for(var q=0;q<n;q++)cardList.push({k:k,m:ri(HT?M+1:5,92),t:'Y'});
+  if(R()<(HT?0.03*FR:0.03)*((k==='h'?hr:ar).card||1))cardList.push({k:k,m:ri(HT?M+1:10,90),t:'X'});
  });
  cardList.sort(function(x,y){return x.m-y.m;});
  var booked={};
@@ -331,8 +343,8 @@ function playMatch0(hc,ac,o){
   ev.push({m:m,t:'G',c:s.c.id,k:k,p:sc.id,pn:p.nm,as:a?a.id:null,asn:a?a.nm:null,sub:!!sc.sub,txt:p.nm+(a?' (assist: '+a.nm+')':'')});
   gl[k].push(m);
  }
- for(var i=g1.h;i<gh;i++)goalFor('h',ri(HT?46:1,94));
- for(var j=g1.a;j<ga;j++)goalFor('a',ri(HT?46:1,94));
+ for(var i=g1.h;i<gh;i++)goalFor('h',ri(HT?M+1:1,94));
+ for(var j=g1.a;j<ga;j++)goalFor('a',ri(HT?M+1:1,94));
  ev.sort(function(a,b){return a.m-b.m;});
  /* ratings */
  var cs={h:ga===0,a:gh===0};
