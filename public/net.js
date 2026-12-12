@@ -70,8 +70,8 @@ MP.subscribe=function(){
   /* a poll can return an older copy of my own record than the one I just wrote: keep the newer one */
   var mine=MP.members[MP.uid];if(mine&&(!m[MP.uid]||(m[MP.uid].upd||0)<(mine.upd||0)))m[MP.uid]=mine;
   MP.members=m;MP.onMembers();},er));
- MP.subs.push(MP.col('r').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.results=r;if(G&&G.mp){MP.reconcile();MP.check();}},er));
- MP.subs.push(MP.col('x').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.xdocs=r;MP.check();},er));
+ MP.subs.push(MP.col('r').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.results=r;if(G&&G.mp){MP.reconcile();MP.checkSoon();}},er));
+ MP.subs.push(MP.col('x').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.xdocs=r;MP.checkSoon();},er));
 };
 MP.unsub=function(){MP.subs.forEach(function(f){try{f();}catch(e){}});MP.subs=[];};
 MP.leave=function(){clearInterval(MP.hb);MP.unsub();MP.on=false;MP.lobby=false;MP.code=null;MP.room=null;MP.members={};MP.wait=null;if(G)G.mp=null;};
@@ -80,7 +80,10 @@ MP.onRoom=function(){
  if(MP.room&&MP.room.started&&!G&&MP.lobby&&!MP.busy){MP.startFromRoom();return;}
  MP.refresh();
 };
-MP.onMembers=function(){MP.check();MP.refresh();};
+/* one poll fires the room, members, results and x subscriptions one after another: check the barrier only once all
+   of them have updated, or a friend's new "played week t" can be seen before the result doc that came with it */
+MP.checkSoon=function(){clearTimeout(MP.ckT);MP.ckT=setTimeout(MP.check,0);};
+MP.onMembers=function(){MP.checkSoon();MP.refresh();};
 MP.isHost=function(){return !!(MP.room&&MP.room.host===MP.uid);};
 MP.pickClub=function(club,custom){return MP.putMe({club:club,custom:custom||null});};
 MP.setSync=function(v){if(!MP.isHost())return;MP.upd(MP.ref(),{sync:v});if(G&&G.mp)G.mp.sync=v;};
@@ -268,7 +271,7 @@ MP.gate=function(){
  return Promise.all(jobs).then(function(){
   return new Promise(function(resolve){
    MP.wait={t:t,ties:ties,resolve:resolve,since:Date.now()};
-   clearInterval(MP.hb);MP.hb=setInterval(function(){if(!MP.wait){clearInterval(MP.hb);return;}MP.putMe({});},8000);
+   clearInterval(MP.hb);MP.hb=setInterval(function(){if(!MP.wait){clearInterval(MP.hb);return;}MP.putMe({});MP.check();},8000);
    MP.showWait();MP.check();
   });
  });
@@ -281,6 +284,13 @@ MP.minT=function(){
 };
 MP.ownerOf=function(clubId){if(clubId===G.user)return MP.uid;var f=MP.friendOf(clubId);return f?f.uid:null;};
 MP.passed=function(uid,t){var m=MP.members[uid]||{};return (m.t||0)>=t;};
+/* only fall back once the owner has been past this week for a while without the doc turning up */
+MP.TIE_GRACE=20000;
+MP.gaveUp=function(w,x,uid){
+ if(!MP.passed(uid,w.t)){delete w['p'+x.key];return false;}
+ if(!w['p'+x.key])w['p'+x.key]=Date.now();
+ return Date.now()-w['p'+x.key]>=MP.TIE_GRACE;
+};
 MP.localTie=function(x){
  var side=function(id){var u=MP.ownerOf(id);return {snap:MP.snap(C(id),id===G.user),uid:u||MP.aiUid(id)};};
  var h=side(x.h),a=side(x.a);
@@ -308,7 +318,7 @@ MP.check=function(){
   var resDoc=MP.xdocs[x.key+'_res'];
   if(resDoc){MP.pend[x.key]=JSON.parse(resDoc.json);return;}
   if(x.me&&x.hh&&x.h===G.user){
-   var fd=MP.xdocs[x.key+'_'+x.fid];if(!fd){if(MP.passed(x.fid,w.t))MP.localTie(x);else need=true;return;}
+   var fd=MP.xdocs[x.key+'_'+x.fid];if(!fd){if(MP.gaveUp(w,x,x.fid))MP.localTie(x);else need=true;return;}
    var my=MP.xdocs[x.key+'_'+MP.uid];var mySnap=my?JSON.parse(my.snap):MP.snap(U(),true);
    if(!w['c'+x.key]){w['c'+x.key]=1;
     var res=MP.compute(mySnap,MP.uid,JSON.parse(fd.snap),x.fid,x.key);
@@ -320,7 +330,7 @@ MP.check=function(){
       tie never existed in their world (only possible after the worlds drifted in a catch-up mode): play it here
       rather than wait forever */
    var resp=MP.ownerOf(x.hh?x.h:x.hum);
-   if(resp&&resp!==MP.uid&&MP.passed(resp,w.t))MP.localTie(x);else need=true;
+   if(resp&&resp!==MP.uid&&MP.gaveUp(w,x,resp))MP.localTie(x);else need=true;
   }
  });
  if(need){MP.showWait(true);return;}
