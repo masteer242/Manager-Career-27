@@ -589,6 +589,8 @@ function endSeason(){
   if(lid===c.lg||l.down===c.lg||l.r>=80){rel.forEach(function(id){addNews('season',C(id).nm+' relegated from the '+l.n);});pro.forEach(function(id){addNews('season',C(id).nm+' promoted to the '+l.n);});}
  });
  if(rankInLeagueMoved(c)){}
+ /* potential review: uses this season's minutes and ratings, so it runs before stats reset */
+ summary.pot=seasonPotentialReview();
  /* retire */
  retirements();
  /* ageing + contracts + stats */
