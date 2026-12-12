@@ -39,7 +39,20 @@ var FORM={
 '4-1-4-1':['GK','LB','CB','CB','RB','CDM','LW','CM','CM','RW','ST'],
 '5-3-2':['GK','LB','CB','CB','CB','RB','CM','CM','CM','ST','ST'],
 '3-4-3':['GK','CB','CB','CB','LB','CM','CM','RB','LW','ST','RW'],
-'4-3-2-1':['GK','LB','CB','CB','RB','CM','CDM','CM','CAM','CAM','ST']};
+'4-3-2-1':['GK','LB','CB','CB','RB','CM','CDM','CM','CAM','CAM','ST'],
+'4-3-3 (holding)':['GK','LB','CB','CB','RB','CM','CDM','CM','LW','ST','RW'],
+'4-4-2 (diamond)':['GK','LB','CB','CB','RB','CDM','CM','CM','CAM','ST','ST'],
+'4-4-1-1':['GK','LB','CB','CB','RB','LW','CM','CM','RW','CAM','ST'],
+'4-5-1':['GK','LB','CB','CB','RB','LW','CM','CDM','CM','RW','ST'],
+'4-2-2-2':['GK','LB','CB','CB','RB','CDM','CDM','CAM','CAM','ST','ST'],
+'4-3-1-2':['GK','LB','CB','CB','RB','CM','CDM','CM','CAM','ST','ST'],
+'4-2-4':['GK','LB','CB','CB','RB','CM','CM','LW','ST','ST','RW'],
+'3-4-2-1':['GK','CB','CB','CB','LB','CM','CM','RB','CAM','CAM','ST'],
+'3-4-1-2':['GK','CB','CB','CB','LB','CM','CM','RB','CAM','ST','ST'],
+'3-1-4-2':['GK','CB','CB','CB','CDM','LB','CM','CM','RB','ST','ST'],
+'5-4-1':['GK','LB','CB','CB','CB','RB','LW','CM','CM','RW','ST'],
+'5-2-3':['GK','LB','CB','CB','CB','RB','CM','CM','LW','ST','RW'],
+'5-2-1-2':['GK','LB','CB','CB','CB','RB','CDM','CDM','CAM','ST','ST']};
 var PEN={GK:{GK:0},
 CB:{CB:0,CDM:5,LB:7,RB:7,CM:12},LB:{LB:0,RB:4,CB:6,LW:6,CDM:9,CM:11},RB:{RB:0,LB:4,CB:6,RW:6,CDM:9,CM:11},
 CDM:{CDM:0,CM:3,CB:5,CAM:8,LB:10,RB:10},CM:{CM:0,CDM:2,CAM:3,LW:7,RW:7,LB:12,RB:12},
@@ -142,8 +155,8 @@ function initials(nm){var w=nm.replace(/[()]/g,'').split(' ').filter(Boolean);if
 
 /* effective rating */
 function avail(p){return !p.inj&&!p.ban&&p.fit>=35&&!p.loan;}
-function eff(p,pos,c){
- var e=p.ovr-pen(p.pos,pos);
+function eff(p,pos,c,role){
+ var e=p.ovr-pen(p.pos,pos)+(role&&typeof roleAdj==='function'?roleAdj(p,pos,role):0);
  e+=(p.form||0)*0.22;
  e+=((p.chem==null?60:p.chem)-60)*0.04;
  e+=((p.mor==null?65:p.mor)-65)*0.035;
@@ -152,13 +165,13 @@ function eff(p,pos,c){
  return e;
 }
 var SLOTPRIO={GK:0,CB:1,ST:2,LB:3,RB:3,LW:4,RW:4,CM:5,CDM:5,CAM:6};
-function autoXI(c,fm,exclude){
+function autoXI(c,fm,exclude,roles){
  var pool=squad(c).filter(function(p){return avail(p)&&!(exclude&&exclude[p.id]);});
  var slots=FORM[fm],used={},res=new Array(11);
  var order=slots.map(function(s,i){return i;}).sort(function(a,b){return SLOTPRIO[slots[a]]-SLOTPRIO[slots[b]];});
  order.forEach(function(i){
   var pos=slots[i],best=null,bv=-999;
-  for(var k=0;k<pool.length;k++){var p=pool[k];if(used[p.id])continue;var v=eff(p,pos,c);if(v>bv){bv=v;best=p;}}
+  for(var k=0;k<pool.length;k++){var p=pool[k];if(used[p.id])continue;var v=eff(p,pos,c,roles&&roles[i]);if(v>bv){bv=v;best=p;}}
   if(best){used[best.id]=1;res[i]=best.id;}
  });
  for(var i2=0;i2<11;i2++){if(!res[i2]){var any=squad(c).filter(function(p){return !used[p.id]&&!p.inj&&!p.loan;}).sort(function(a,b){return b.ovr-a.ovr;})[0];if(any){used[any.id]=1;res[i2]=any.id;}else{res[i2]=null;}}}

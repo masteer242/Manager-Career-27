@@ -720,7 +720,7 @@ function newGame(set,clubId,customs,mp){
  addMsg('info','How to get started','Check your squad, scout reports and the transfer market while the summer window is open. Then press Continue to play your first fixture.');
  addNews('season','The '+seasonLabel(G.year)+' season is about to begin');
  /* a few headline rumours */
- for(var j=0;j<4;j++){var big=Object.keys(G.players).map(function(k){return G.players[k];}).filter(function(p){return p.ovr>=84;});if(big.length){var pp=pick(big);addNews('rumour',C(pp.club).nm+'’s '+pp.nm+' is a summer transfer target for several clubs',pp.id);}}
+ for(var j=0;j<4;j++){var big=Object.keys(G.players).map(function(k){return G.players[k];}).filter(function(p){return p.ovr>=84&&p.club;});if(big.length){var pp=pick(big);addNews('rumour',C(pp.club).nm+'’s '+pp.nm+' is a summer transfer target for several clubs',pp.id);}}
  return G;
 }
 function newsMatch(res,l){

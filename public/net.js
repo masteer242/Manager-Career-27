@@ -164,13 +164,13 @@ MP.snap=function(c,isUser){
  lu.xi.concat(lu.bench).forEach(function(i){if(i)ids[i]=1;});
  var pl=Object.keys(ids).map(function(id){var p=P(id);return {id:id,nm:p.nm,age:p.age,pos:p.pos,ovr:Math.round(p.ovr*10)/10,pot:p.pot,fit:p.fit,form:p.form||0,chem:p.chem,mor:p.mor,ip:p.ip,yc:p.yc||0,o:p.o,real:p.real};});
  var st=c.st||{};
- return {club:c.id,fm:lu.fm,ment:lu.ment||'bal',xi:lu.xi,bench:lu.bench,tc:c.tc,tr:c.tr||{att:0,mid:0,def:0},physio:st.physio||0,rep:c.rep,players:pl};
+ return {club:c.id,fm:lu.fm,ment:lu.ment||'bal',roles:lu.roles||[],tac:tacOf(lu),cfm:famOf(c,lu.fm),ctac:tacFam(c,lu.tac),xi:lu.xi,bench:lu.bench,tc:c.tc,tr:c.tr||{att:0,mid:0,def:0},physio:st.physio||0,rep:c.rep,players:pl};
 };
 MP.ghost=function(snap,uid){
  var pre='U'+uid+'~',gid='GH'+uid;
  snap.players.forEach(function(p){G.players[pre+p.id]=Object.assign({},p,{id:pre+p.id,club:gid,inj:0,ban:0,loan:null,val:1,wage:1,fl:'',con:3,loy:50,amb:50,dev:1,pp:0.6,s:{a:0,g:0,as:0,r:0,m:0},rh:[],lastR:6});});
- var c={id:gid,nm:'Ghost',lg:'ENG1',rep:snap.rep,sq:snap.players.map(function(p){return pre+p.id;}),fm:snap.fm,tc:snap.tc,tr:snap.tr,st:{physio:snap.physio,coach:3,legends:[],scouts:[]},form:[]};
- G.fx=G.fx||{};G.fx[gid]={xi:snap.xi.map(function(i){return i?pre+i:null;}),bench:snap.bench.map(function(i){return pre+i;}),fm:snap.fm,ment:snap.ment};
+ var c={id:gid,nm:'Ghost',lg:'ENG1',rep:snap.rep,sq:snap.players.map(function(p){return pre+p.id;}),fm:snap.fm,tc:snap.tc,tr:snap.tr,st:{physio:snap.physio,coach:3,legends:[],scouts:[]},form:[],cmfFm:snap.cfm!=null?snap.cfm:75,cmfTac:snap.ctac!=null?snap.ctac:75};
+ G.fx=G.fx||{};G.fx[gid]={xi:snap.xi.map(function(i){return i?pre+i:null;}),bench:snap.bench.map(function(i){return pre+i;}),fm:snap.fm,ment:snap.ment,roles:snap.roles||[],tac:snap.tac||null};
  return c;
 };
 MP.compute=function(hSnap,hUid,aSnap,aUid,key){
