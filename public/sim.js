@@ -169,6 +169,9 @@ function pickWeighted(items,wf){
 }
 /* ---- live matches: first half is played, the user can change things at half time, then the rest is played ---- */
 var LIVEPRE=null;
+/* match day: the other league games of the week are played when the day starts (for the live scores bar) and
+   handed back here when stepWeek reaches them. Same seed and same squads, so online worlds stay identical. */
+var MDPRE=null;
 function liveSnap(ids){return ids.map(function(id){var p=G.players[id];return [p,p.inj,p.injN,p.ban,p.yc,p.injNew];});}
 function liveRestore(sn){sn.forEach(function(k){var p=k[0];p.inj=k[1];p.injN=k[2];p.ban=k[3];p.yc=k[4];p.injNew=k[5];});}
 function mutateFrom(evs){evs.forEach(function(e){var p=G.players[e.p];if(!p)return;
@@ -184,14 +187,17 @@ function liveStart(f){
 function liveFinish(L,ht){
  var A=L.A,res;
  var changed=ht&&((ht.subs&&ht.subs.length)||(ht.fm&&ht.fm!==A.fh)||ht.ment||ht.roles||ht.tac);
- if(!changed){res=A;mutateFrom(A.ev);}
- else{res=playMatch0(C(L.h),C(L.a),{ht:{A:A,us:1,subs:ht.subs,fm:ht.fm,ment:ht.ment,roles:ht.roles,tac:ht.tac}});mutateFrom(A.ev.filter(function(e){return e.m<=45;}));}
+ /* online, a computer club's injuries and cards from my match stay out of the shared world (as in playMatch) */
+ var mine=function(e){return !(MP.on&&G.mp)||e.c===G.user;};
+ if(!changed){res=A;mutateFrom(A.ev.filter(mine));}
+ else{res=playMatch0(C(L.h),C(L.a),{ht:{A:A,us:1,subs:ht.subs,fm:ht.fm,ment:ht.ment,roles:ht.roles,tac:ht.tac}});mutateFrom(A.ev.filter(function(e){return e.m<=45&&mine(e);}));}
  LIVEPRE={h:L.h,a:L.a,res:res};
  return res;
 }
 function playMatch(hc,ac,o){
  o=o||{};
  if(LIVEPRE&&!o.ko&&LIVEPRE.h===hc.id&&LIVEPRE.a===ac.id){var pr=LIVEPRE.res;LIVEPRE=null;return pr;}
+ if(MDPRE&&!o.ko&&!o.ghost){var mk=hc.id+'|'+ac.id,mp_=MDPRE[mk];if(mp_){delete MDPRE[mk];mutateFrom(mp_.ev);return mp_;}}
  if(MP.on&&G.mp&&!o.ghost){
   var hx=MP.h2h(hc,ac,o);if(hx)return hx;
   var hh=MP.isHumanId(hc.id),ah=MP.isHumanId(ac.id);
@@ -508,6 +514,7 @@ function stepWeek(userMatch){
  Object.keys(G.players).forEach(function(id){G.players[id].injNew=0;});
  if(userRes.length){G.forceStart={};G.benchNext={};}
  if(MP.on)MP.afterWeek(tn,userRes);
+ MDPRE=null;
  return userRes;
 }
 function weeklyUpkeep(){

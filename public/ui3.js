@@ -1,5 +1,13 @@
 /* ============ Live match: 2D pitch, players move with the flow of the game, half-time team talk ============ */
-var LV=null,LVSPD={1:.14,2:.3,4:.7};
+var LV=null;
+/* match length (real seconds for the whole 90 minutes) and the optional half-time pause: kept per career */
+function mdOpt(){if(!G.md)G.md={len:60,htp:true};return G.md;}
+/* game minutes per 40ms frame: each half gets its share of the chosen length, and the pauses for goals come out
+   of that time too, so the whole match takes the length that was picked (changing it mid-match works) */
+function lvRate(){var end=LV.ph<2?45:95,bud=mdOpt().len*25*(LV.ph<2?45:50)/95;return Math.max(0.02,(end-LV.m)/Math.max(6,bud-LV.hf));}
+/* a watched friend's match can show players that only exist in their world: use the names sent with it */
+function lvP(id){var n=LV&&LV.nm&&LV.nm[id];if(n)return {nm:n[0],ovr:n[1],pos:n[2]};return G.players[id]||{nm:'?',ovr:60,pos:'CM'};}
+function mdSettingsHtml(){var o=mdOpt();return '<span class="row" style="gap:6px"><span class="mut sm">Match length</span><input type="range" min="30" max="90" step="5" value="'+o.len+'" data-c="mdlen" style="width:110px"><b class="sm" id="mdlenv">'+o.len+'s</b></span><label class="sm row" style="gap:5px;cursor:pointer"><input type="checkbox" data-c="mdhtp" '+(o.htp?'checked':'')+'> Pause at half time</label>';}
 function lvHue(c){var m=/hsl\((\d+)/.exec(c.cr||'');return m?+m[1]:200;}
 function lvSlot(fm,si){var rows=YPOS[fm]||YPOS['4-3-3'],idx=0,r,k;for(r=0;r<rows.length;r++){for(k=0;k<rows[r];k++){if(idx===si)return {d:rows.length>1?r/(rows.length-1):0,l:(k+1)/(rows[r]+1)};idx++;}}return {d:.5,l:.5};}
 function lvField(){
@@ -9,12 +17,13 @@ function lvField(){
  return s;
 }
 function lvHead(hc,ac,comp){
- return '<div class="c mut sm">'+esc(comp)+'</div><div class="row" style="justify-content:center;gap:20px;margin:6px 0">'+crest(hc,44)+'<div class="score"><span id="sh">0</span> - <span id="sa">0</span></div>'+crest(ac,44)+'</div><div class="row" style="justify-content:center"><b>'+esc(hc.nm)+'</b><span class="mut">·</span><b>'+esc(ac.nm)+'</b></div><div class="c" style="margin:6px 0"><span class="pill" id="clk">0\'</span></div>'+
- '<div class="lvp"><svg id="lvs" viewBox="-2 -2 109 72" xmlns="http://www.w3.org/2000/svg">'+lvField()+'<g id="lvd"></g><circle id="lvb" r="1.15" cx="52.5" cy="34" fill="#fff" stroke="#111" stroke-width=".25"/></svg><div class="lvbn" id="lvbn"></div></div><div id="lvc" class="c" style="margin:8px 0"></div><div class="tl" id="tl"></div>';
+ return '<div class="mdbar" id="mdbar"></div><div class="c mut sm" id="lvcomp">'+esc(comp)+'</div><div class="row" style="justify-content:center;gap:20px;margin:6px 0">'+crest(hc,44)+'<div class="score"><span id="sh">0</span> - <span id="sa">0</span></div>'+crest(ac,44)+'</div><div class="row" style="justify-content:center"><b>'+esc(hc.nm)+'</b><span class="mut">·</span><b>'+esc(ac.nm)+'</b></div><div class="c" style="margin:6px 0"><span class="pill" id="clk">0\'</span></div>'+
+ '<div class="lvp"><div class="lvgo" id="lvgo"></div><svg id="lvs" viewBox="-2 -2 109 72" xmlns="http://www.w3.org/2000/svg">'+lvField()+'<g id="lvd"></g><circle id="lvb" r="1.15" cx="52.5" cy="34" fill="#fff" stroke="#111" stroke-width=".25"/></svg><div class="lvbn" id="lvbn"></div></div><div id="lvc" class="c" style="margin:8px 0"></div><div class="tl" id="tl"></div>';
 }
 function lvStart(cfg){
+ if(LV&&LV.timer){clearInterval(LV.timer);LV.timer=null;}
  var hc=cfg.hc,ac=cfg.ac,hh=lvHue(hc),ah=lvHue(ac);
- LV={cfg:cfg,hc:hc,ac:ac,A:cfg.A,res:cfg.A,m:0,ph:0,spd:1,ei:0,mom:0,poss:'h',hold:0,passAcc:0,dots:{},ball:{x:.5,y:.5,tx:.5,ty:.5},hl:{},
+ LV={cfg:cfg,hc:hc,ac:ac,A:cfg.A,res:cfg.A,nm:cfg.nm||null,sc:{h:0,a:0},hf:0,goT:0,htT:0,m:0,ph:0,ei:0,mom:0,poss:'h',hold:0,passAcc:0,dots:{},ball:{x:.5,y:.5,tx:.5,ty:.5},hl:{},
   col:{h:hc.cr,a:Math.abs(hh-ah)<28||Math.abs(hh-ah)>332?'#e9edf2':ac.cr},last:-1,hs:null,t:0};
  LV.us=hc.id===G.user?'h':ac.id===G.user?'a':null;
  lvControls();
@@ -22,10 +31,16 @@ function lvStart(cfg){
  LV.timer=setInterval(lvFrame,40);
 }
 function lvStop(){if(LV&&LV.timer){clearInterval(LV.timer);LV.timer=null;}}
+/* does this half time stop for the team talk? Only your own match, and only when the pause is switched on */
+function lvTalk(){return !!(LV.cfg.L&&mdOpt().htp);}
 function lvControls(){
  var c=$('#lvc');if(!c||!LV)return;
- if(LV.ph===1){c.innerHTML=LV.cfg.L?lvHTHtml():'<div class="card"><b>Half time</b><div class="mut sm" style="margin:6px 0">Changes at half time are only possible in your own league matches.</div><button class="btn p" data-a="lv2nd">Second half ▶</button></div>';return;}
- c.innerHTML='<span class="mut sm">Speed</span> '+[1,2,4].map(function(v){return '<button class="btn sm '+(LV.spd===v?'p':'')+'" data-a="lvspd" data-v="'+v+'">'+v+'×</button>';}).join(' ')+' <button class="btn sm" data-a="lvskip">'+(LV.ph===0?'Skip to half time ▶▶':'Skip to full time ▶▶')+'</button>';
+ if(LV.ph===1){
+  if(lvTalk()){c.innerHTML=lvHTHtml();return;}
+  if(LV.cfg.need2&&!LV.res2){c.innerHTML='<div class="card"><b>Half time</b><div class="mut sm" style="margin:6px 0">'+esc(LV.cfg.waitTxt||'Waiting for the second half…')+'</div></div>';return;}
+  c.innerHTML='<div class="card"><b>Half time</b><div class="mut sm" style="margin:6px 0">'+(LV.cfg.L?'The half-time pause is off, so the second half starts straight away.':LV.cfg.htTxt||'The second half starts in a moment.')+'</div><button class="btn p" data-a="lv2nd">Second half ▶</button></div>';return;
+ }
+ c.innerHTML='<div class="row wrap" style="justify-content:center;gap:14px">'+mdSettingsHtml()+'<button class="btn sm" data-a="lvskip">'+(LV.ph===0?'Skip to half time ▶▶':'Skip to full time ▶▶')+'</button></div>';
 }
 function lvOn(k,mi){var res=LV.res;return res.S[k].on.filter(function(x){return x.from<=mi&&x.to>mi;});}
 function lvFm(k){return LV.ph>=2&&LV.res.fm2?LV.res.fm2[k]:(k==='h'?LV.A.fh:LV.A.fa);}
@@ -52,7 +67,7 @@ function lvSync(mi){
  tg.forEach(function(t){
   seen[t.id]=1;var d=LV.dots[t.id];
   if(!d){
-   var p=P(t.id),nm=p.nm.split(' ').slice(-1)[0];if(nm.length>9)nm=nm.slice(0,9);
+   var p=lvP(t.id),nm=p.nm.split(' ').slice(-1)[0];if(nm.length>9)nm=nm.slice(0,9);
    var el=document.createElementNS('http://www.w3.org/2000/svg','g');
    var mine=(t.k==='h'?LV.hc:LV.ac).id===G.user;
    el.innerHTML='<circle r="1.9" fill="'+LV.col[t.k]+'" stroke="'+(mine?'#ffd24a':'#fff')+'" stroke-width="'+(mine?.5:.3)+'"/><text y="4.4" text-anchor="middle" font-size="2.1" fill="#fff" stroke="#000" stroke-width=".35" paint-order="stroke" font-weight="600">'+esc(nm)+'</text><text y=".75" text-anchor="middle" font-size="1.9" font-weight="800" fill="'+(LV.col[t.k]==='#e9edf2'?'#111':'#fff')+'">'+Math.round(p.ovr)+'</text>';
@@ -64,7 +79,7 @@ function lvSync(mi){
  Object.keys(LV.dots).forEach(function(id){if(!seen[id]){var d=LV.dots[id];if(d.el.parentNode)d.el.parentNode.removeChild(d.el);delete LV.dots[id];}});
 }
 function lvPass(mi){
- var cand=Object.keys(LV.dots).filter(function(id){return LV.dots[id].k===LV.poss&&P(id).pos!=='GK';});
+ var cand=Object.keys(LV.dots).filter(function(id){return LV.dots[id].k===LV.poss&&lvP(id).pos!=='GK';});
  if(!cand.length)return;
  var want=LV.poss==='h'?LV.ball.x:1-LV.ball.x,best=null,bs=-9;
  cand.forEach(function(id){var d=LV.dots[id],xo=LV.poss==='h'?d.tx:1-d.tx,s=-Math.abs(xo-(.5+(want-.5)*1.15))*4+Math.random()*1.1;if(s>bs){bs=s;best=d;}});
@@ -85,11 +100,18 @@ function lvMinute(mi){
  /* events */
  while(LV.ei<evs.length&&evs[LV.ei].m<=mi&&evs[LV.ei].m<=hi){
   var e=evs[LV.ei++];LV.cfg.addEv(e);
-  if(e.t==='G'){LV.mom=e.k==='h'?1:-1;LV.ball.tx=e.k==='h'?1:0;LV.ball.ty=.5;LV.ball.x=LV.ball.tx;LV.hold=LV.skipping?0:36;lvBanner('⚽ GOAL! '+e.pn+' ('+e.m+"')",e.c===G.user);}
+  if(e.t==='G'){LV.sc[e.k]++;LV.mom=e.k==='h'?1:-1;LV.ball.tx=e.k==='h'?1:0;LV.ball.ty=.5;LV.ball.x=LV.ball.tx;if(!LV.skipping){LV.hold=72;lvGoal(e);}}
   else if(e.t==='R'){LV.hold=LV.skipping?0:24;lvBanner('🟥 '+e.pn+' sent off',e.c===G.user);}
   else if(e.t==='I'&&e.c===G.user)lvBanner('🩹 '+e.pn+' injured',true);
  }
  lvSync(mi);lvPass(mi);
+}
+/* big GOAL! splash, then the new score */
+function lvGoal(e){
+ var o=$('#lvgo');if(!o)return;
+ var mine=e.c===G.user,col=LV.col[e.k];
+ o.innerHTML='<div class="g1" style="--gc:'+col+'">GOALLL!</div><div class="g2"><div class="gs"><span>'+esc(LV.hc.nm)+'</span><b>'+LV.sc.h+' - '+LV.sc.a+'</b><span>'+esc(LV.ac.nm)+'</span></div><small>⚽ '+esc(e.pn)+' '+e.m+"'"+(e.asn?' · assist '+esc(e.asn):'')+'</small></div>';
+ o.className='lvgo on'+(mine?' me':'');LV.goT=72;
 }
 function lvBanner(t,mine){var b=$('#lvbn');if(!b)return;b.textContent=t;b.className='lvbn on'+(mine?' me':'');clearTimeout(LV.bt);LV.bt=setTimeout(function(){var q=$('#lvbn');if(q)q.className='lvbn';},1500);}
 function lvClock(){
@@ -102,17 +124,25 @@ function lvFrame(){
  if(!$('#lvs')){lvStop();return;}
  LV.t+=.04;
  var run=LV.ph===0||LV.ph===2;
+ if(run)LV.hf++;
  if(run&&LV.hold>0){LV.hold--;if(LV.hold===0){LV.mom=0;LV.ball.tx=.5;LV.ball.ty=.5;}}
  else if(run){
-  var prev=Math.floor(LV.m);LV.m+=LVSPD[LV.spd];
+  var prev=Math.floor(LV.m);LV.m+=lvRate();
   for(var mi=prev+1;mi<=Math.floor(LV.m);mi++){
    if(LV.ph===0&&mi>45)break;
    lvMinute(mi);
    if(LV.hold>0)break;
   }
-  if(LV.ph===0&&LV.m>=45){LV.m=45;LV.ph=1;lvControls();}
+  if(LV.ph===0&&LV.m>=45){LV.m=45;LV.ph=1;LV.htT=0;lvControls();}
   else if(LV.ph===2&&LV.m>=95){LV.m=95;LV.ph=3;lvFull();return;}
  }
+ if(LV.goT>0){LV.goT--;var go=$('#lvgo');if(go){if(LV.goT===34)go.classList.add('s2');if(!LV.goT)go.className='lvgo';}}
+ if(LV.ph===1&&!lvTalk()){
+  /* no team talk: wait for the second half if it comes from a friend, then carry on after a short break */
+  if(LV.cfg.need2&&!LV.res2){var r2=LV.cfg.need2();if(r2){LV.res2=r2;lvControls();}}
+  if(!LV.cfg.need2||LV.res2){LV.htT++;if(LV.htT>=75){ACT.lv2nd();}}
+ }
+ if(LV.cfg.tick)LV.cfg.tick(LV.m,LV.ph);
  lvClock();
  /* ease everything toward its target */
  var b=LV.ball;b.x+=(b.tx-b.x)*.2;b.y+=(b.ty-b.y)*.2;
@@ -160,14 +190,13 @@ function lvHTHtml(){
   (hs.subs.length?'<div style="margin-top:8px"><b class="sm">Planned</b>'+hs.subs.map(function(s,i){return '<div class="sm">'+esc(P(s.out).nm)+' ➜ '+esc(P(s.in).nm)+' <button class="btn sm" data-a="lvundo" data-i="'+i+'">✕</button></div>';}).join('')+'</div>':'')+'</div></div>'+
   '<div class="row" style="margin-top:10px"><span class="mut sm">'+(fmSame?'':'New shape: roles reset to default. ')+'Changes apply to the second half only.</span><span class="spacer"></span><button class="btn p" data-a="lv2nd">Second half ▶</button></div></div>';
 }
-ACT.lvspd=function(d){if(LV){LV.spd=+d.v;lvControls();}};
 ACT.lvskip=function(){
  if(!LV||LV.ph===1||LV.ph===3)return;
- LV.skipping=true;LV.hold=0;
+ LV.skipping=true;LV.hold=0;LV.goT=0;var go=$('#lvgo');if(go)go.className='lvgo';
  var to=LV.ph===0?45:95;
  for(var mi=Math.floor(LV.m)+1;mi<=Math.min(to,94);mi++)lvMinute(mi);
- if(LV.ph===2){LV.m=95;LV.ph=3;LV.skipping=false;lvFull();return;}
- LV.m=45;LV.ph=1;LV.skipping=false;lvControls();lvClock();
+ if(LV.ph===2){LV.m=95;LV.ph=3;LV.skipping=false;if(LV.cfg.tick)LV.cfg.tick(LV.m,LV.ph);lvFull();return;}
+ LV.m=45;LV.ph=1;LV.htT=0;LV.skipping=false;lvControls();lvClock();if(LV.cfg.tick)LV.cfg.tick(LV.m,LV.ph);
 };
 ACT.lvsel=function(d){var hs=lvHTState();hs.sel=hs.sel===d.id?null:d.id;lvControls();};
 ACT.lvin=function(d){
@@ -189,38 +218,23 @@ ACT.lv2nd=function(){
   if(hs.fm===hs.fm0&&JSON.stringify(roles)!==JSON.stringify(hs.roles0))ht.roles=roles;
   res=liveFinish(LV.cfg.L,ht);
   /* persist nothing: half-time changes are for this match only */
- }
- LV.res=res;LV.ph=2;LV.ei=0;
- while(LV.ei<res.ev.length&&res.ev[LV.ei].m<=45)LV.ei++;
+ }else if(LV.cfg.need2){res=LV.res2||LV.cfg.need2();if(!res)return;}
+ if(LV.cfg.on2)LV.cfg.on2(res);
+ LV.res=res;LV.ph=2;LV.ei=0;LV.sc={h:0,a:0};LV.hf=0;
+ while(LV.ei<res.ev.length&&res.ev[LV.ei].m<=45){if(res.ev[LV.ei].t==='G')LV.sc[res.ev[LV.ei].k]++;LV.ei++;}
  LV.mom=0;LV.ball.tx=.5;LV.ball.ty=.5;LV.hold=0;
  lvControls();lvSync(46);
 };
+document.addEventListener('input',function(e){
+ var t=e.target,c=t.dataset&&t.dataset.c;if(c!=='mdlen'||!G)return;
+ mdOpt().len=Math.max(30,Math.min(90,+t.value||60));document.querySelectorAll('#mdlenv').forEach(function(x){x.textContent=G.md.len+'s';});
+});
 document.addEventListener('change',function(e){
- var t=e.target,c=t.dataset&&t.dataset.c;if(!c||c.indexOf('lv')!==0||!LV||!LV.cfg.L)return;
+ var t=e.target,c=t.dataset&&t.dataset.c;
+ if(c==='mdhtp'&&G){mdOpt().htp=!!t.checked;return;}
+ if(!c||c.indexOf('lv')!==0||!LV||!LV.cfg.L)return;
  var hs=lvHTState();
  if(c==='lvfm'){hs.fm=t.value;if(hs.fm!==hs.fm0)hs.roles=[];else hs.roles=hs.roles0.slice();lvControls();}
  else if(c==='lvrole'){hs.roles[+t.dataset.i]=t.value;}
 });
-/* ---- starting a live league match from the kick-off button ---- */
-function liveKickoff(f){
- var L;try{L=liveStart(f);}catch(e){console.error(e);return false;}
- var hc=C(f.h),ac=C(f.a);
- var evs=0;
- var addEv=function(e){
-  var ic={G:'⚽',Y:'🟨',R:'🟥',I:'🩹',S:'🔁'}[e.t],mine=e.c===G.user,tl=$('#tl');
-  if(e.t==='G'){evs++;var s=$(e.k==='h'?'#sh':'#sa');if(s)s.textContent=(+s.textContent)+1;}
-  if(tl)tl.insertAdjacentHTML('afterbegin','<div class="ev"><b>'+e.m+'\'</b><span>'+ic+' <span class="'+(mine?'a':'')+'">'+esc(e.txt)+'</span> <span class="mut sm">'+esc(C(e.c).nm)+'</span></div>');
- };
- openModal(lvHead(hc,ac,f.comp+(f.r?' · Round '+f.r:'')));
- var mx=$('.mx');if(mx)mx.style.display='none';
- lvStart({hc:hc,ac:ac,A:L.A,L:L,addEv:addEv,end:function(){
-  advancing=true;
-  setTimeout(function(){
-   var out;try{out=stepWeek();}catch(e){console.error(e);toast('Error: '+e.message);advancing=false;LIVEPRE=null;closeModal();render();return;}
-   LIVEPRE=null;advancing=false;
-   if(G.over&&!(out&&out.length)){closeModal();render();checkEnd();return;}
-   if(out&&out.length){UI.mq=out.slice();UI.fast=1;render();showMatch();}else{closeModal();afterWeek();}
-  },700);
- }});
- return true;
-}
+/* live league matches start from the kick-off button: see matchday.js (mdStart) */

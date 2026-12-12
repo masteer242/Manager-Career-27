@@ -330,10 +330,11 @@ function plModal(id){
 function preMatch(){
  var c=U(),fx=userFixtureThisWeek(G.week+1);var L=G.lineup;
  var h='<h2>Match day · week '+(G.week+1)+'</h2>'+fx.map(function(f){
-  if(f.h){var oid=f.h===G.user?f.a:f.h,o=C(oid);return '<div class="card"><div class="row">'+crest(c,40)+'<b>'+esc(c.nm)+'</b><span class="mut">vs</span>'+crest(o,40)+'<b>'+esc(o.nm)+'</b></div><div class="sm mut" style="margin-top:6px">'+esc(f.comp)+' · '+(f.h===G.user?'Home':'Away')+'</div><div class="row wrap sm" style="margin-top:6px"><span>Your strength <b>'+Math.round(clubStrength(c))+'</b></span><span>Opponent <b>'+Math.round(clubStrength(o))+'</b></span><span>Their form '+o.form.slice(-5).map(function(x){return x>0?'<span class="g">W</span>':x<0?'<span class="b">L</span>':'<span class="w">D</span>';}).join(' ')+'</span></div></div>';}
+  if(f.h){var oid=f.h===G.user?f.a:f.h,o=C(oid);return '<div class="card"><div class="row">'+crest(c,40)+'<b>'+esc(c.nm)+'</b><span class="mut">vs</span>'+crest(o,40)+'<b>'+esc(o.nm)+'</b></div><div class="sm mut" style="margin-top:6px">'+esc(f.comp)+' · '+(f.h===G.user?'Home':'Away')+(typeof koOf==='function'?' · Kick-off <b>'+koOf(f)+'</b>':'')+'</div><div class="row wrap sm" style="margin-top:6px"><span>Your strength <b>'+Math.round(clubStrength(c))+'</b></span><span>Opponent <b>'+Math.round(clubStrength(o))+'</b></span><span>Their form '+o.form.slice(-5).map(function(x){return x>0?'<span class="g">W</span>':x<0?'<span class="b">L</span>':'<span class="w">D</span>';}).join(' ')+'</span></div></div>';}
   return '<div class="card"><b>'+esc(f.comp)+'</b></div>';}).join('');
  var xi=lineupFor(c,true).xi,miss=xi.filter(function(i){return !i;}).length;
  h+='<div class="card"><h3>Your setup</h3><div class="row wrap"><span class="pill">'+L.fm+'</span><span class="pill">'+mentName(L.ment||'bal')+'</span><span class="pill">Comfort '+comfortOf(c,{fm:L.fm,tac:L.tac})+'%</span><span class="pill">'+(L.auto?'Auto-pick':'Manual XI')+'</span><span class="pill">Spirit '+Math.round(c.tc)+'</span></div><div class="sm mut" style="margin-top:6px">'+xi.map(function(i){return i?P(i).nm.split(' ').slice(-1)[0]:'?';}).join(', ')+'</div>'+(miss?'<div class="b sm">Not enough fit players!</div>':'')+'</div>';
+ if(typeof mdPreHtml==='function'&&UI.live!==false)h+=mdPreHtml();
  h+='<div class="row"><button class="btn" data-a="close" data-g="tactics">Edit lineup</button><span class="spacer"></span><button class="btn p" data-a="kickoff" style="padding:10px 22px;font-size:15px">Kick off ▶</button></div>';
  openModal(h);
 }
@@ -410,9 +411,11 @@ function advance(){
 }
 function kickoff(){
  closeModal();
- if(!(MP.on&&G.mp)&&UI.live!==false){var fxs=userFixtureThisWeek(G.week+1);if(fxs.length===1&&fxs[0].t==='lg'&&liveKickoff(fxs[0]))return;}
+ var live=UI.live!==false&&typeof mdCanLive==='function'&&mdCanLive();
  advancing=true;
  stepGated(function(){
+  /* league match day: watched live on the 2D pitch, with the other games in the scores bar (matchday.js) */
+  if(live){advancing=false;var ok=false;try{ok=mdStart();}catch(e){console.error(e);MDPRE=null;LIVEPRE=null;}if(ok)return;advancing=true;}
   setTimeout(function(){
    var out;try{out=stepWeek();}catch(e){console.error(e);toast('Error: '+e.message);advancing=false;render();return;}
    advancing=false;

@@ -70,3 +70,21 @@ tr.pvprow td{box-shadow:inset 3px 0 0 #ffb347}
 
 .tacgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}.tacside{padding:10px;margin:0}.tacside select{max-width:175px;font-size:12px;padding:5px 6px}.tacpool{max-height:430px;overflow:auto;margin-top:4px}.tacpool tr.sel td{background:#10261f}
 @media(max-width:900px){.tacgrid{grid-template-columns:1fr}}
+/* match day: GOAL! splash and live scores bar */
+.lvgo{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,0) 70%);transition:opacity .25s}
+.lvgo.on{opacity:1}
+.lvgo .g1{font-size:min(13vw,92px);font-weight:900;font-style:italic;letter-spacing:.02em;color:#fff;text-shadow:0 0 18px var(--gc,#2ee6a6),0 4px 0 #000,0 0 50px var(--gc,#2ee6a6);animation:lvgoIn .55s cubic-bezier(.2,1.6,.4,1)}
+.lvgo .g2{display:none;text-align:center;background:rgba(5,10,20,.88);border:2px solid #2ee6a6;border-radius:14px;padding:12px 22px;animation:lvgoIn .35s ease-out}
+.lvgo.me .g2{border-color:#ffd24a}.lvgo.s2 .g1{display:none}.lvgo.s2 .g2{display:block}
+.lvgo .gs{display:flex;align-items:center;gap:14px;font-weight:800;font-size:18px}.lvgo .gs b{font-size:40px;color:#fff}
+.lvgo small{display:block;color:var(--mut);margin-top:4px;font-size:13px}
+@keyframes lvgoIn{0%{transform:scale(.3) rotate(-6deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+.mdbar{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;margin:-8px 0 8px;scrollbar-width:thin;align-items:stretch}
+.mdbar:empty{display:none}
+.mdk{flex:none;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:0 2px;border-left:1px solid var(--line);text-align:center}
+.mdg{flex:none;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto auto;column-gap:8px;align-items:center;min-width:118px;background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12px}
+.mdg .st{grid-column:1/3;font-size:10px;color:var(--mut);font-weight:700}
+.mdg .tm{white-space:nowrap}.mdg b{grid-row:2/4;grid-column:2;font-size:15px}
+.mdg .tm:nth-of-type(3){grid-row:3;grid-column:1}
+.mdg.live .st{color:var(--bad)}.mdg.live .st::before{content:'● '}
+.mdg.me{border-color:#ffd24a}.mdg.fr{border-color:var(--acc2)}.mdg.on{box-shadow:0 0 0 2px var(--acc)}

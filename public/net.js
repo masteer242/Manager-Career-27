@@ -180,8 +180,10 @@ MP.compute=function(hSnap,hUid,aSnap,aUid,key){
  var res=withSeed(G.mp.seed+'|h2h|'+key,function(){return playMatch(hc,ac,{ghost:1});});
  var d={};
  [[hc,hUid],[ac,aUid]].forEach(function(z){z[0].sq.forEach(function(id){var p=G.players[id];if(p&&(p.inj||p.ban||(p.yc||0)>y0[id]))d[id]={inj:p.inj||0,injN:p.injN||'',ban:p.ban||0,yc:(p.yc||0)-y0[id]};});});
- delete res.S;res.h=hSnap.club;res.a=aSnap.club;
+ var S0=res.S;delete res.S;res.h=hSnap.club;res.a=aSnap.club;
  res.ev.forEach(function(e){e.c=e.c===hc.id?hSnap.club:aSnap.club;});
+ /* what a live viewer needs to draw the match on the pitch (match day, matchday.js) */
+ if(typeof mdSlim==='function')res.lv=mdSlim(Object.assign({},res,{S:S0}),true);
  res.d=d;
  if(res.gh===res.ga){var pw=1/(1+Math.exp(-((hSnap.rep||50)-(aSnap.rep||50))/6));res.pk=withSeed(G.mp.seed+'|pk|'+key,function(){return R()<pw;})?'h':'a';}
  [hc,ac].forEach(function(c){c.sq.forEach(function(id){delete G.players[id];});delete G.fx[c.id];});
