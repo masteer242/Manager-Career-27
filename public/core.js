@@ -14,6 +14,15 @@ function withSeed(key,fn){var o=R;R=mulberry32(hash(key));try{return fn();}final
 function quiet(fn){var o=R;R=Math.random;try{return fn();}finally{R=o;}}
 function tAbs(){return (G.year-2026)*47+G.week;}
 function seeded(key,fn){if(typeof MP!=='undefined'&&MP.on&&G.mp)return withSeed(G.mp.seed+'|'+tAbs()+'|'+key,fn);return fn();}
+/* online rooms: players/scouts that exist only in this manager's world (own youth intake, scouted wonderkids,
+   scouts) get ids from a separate local range and never touch the shared random stream, so the ids and draws of
+   everything shared (computer clubs' youth, regens) stay identical in every friend's world */
+var LOCALIDS=0;
+function localIds(fn){
+ if(LOCALIDS||typeof MP==='undefined'||!MP.on||!G||!G.mp)return fn();
+ var s=G.pid;G.pid=G.mp.lpid||900000000;LOCALIDS=1;
+ try{return quiet(fn);}finally{LOCALIDS=0;G.mp.lpid=G.pid;G.pid=s;}
+}
 function hash(s){var h=2166136261;s=String(s);for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function fmtM(m){if(m>=1000)return '£'+(m/1000).toFixed(2)+'bn';if(m>=100)return '£'+Math.round(m)+'m';if(m>=10)return '£'+m.toFixed(1)+'m';if(m>=1)return '£'+m.toFixed(2)+'m';return '£'+Math.round(m*1000)+'k';}
 function fmtK(k){return k>=1000?'£'+(k/1000).toFixed(2)+'m':'£'+Math.round(k)+'k';}

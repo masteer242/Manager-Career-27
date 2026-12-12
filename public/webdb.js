@@ -12,7 +12,7 @@
   R=rooms[code]={code:code,tok:null,docs:{},subs:[],busy:false,timer:null,fails:0};
   R.poll=function(){
    if(R.busy)return;R.busy=true;
-   call({op:'poll',code:code,tok:R.tok}).then(function(j){R.fails=0;if(!j.same){R.tok=j.tok;R.docs=j.docs||{};R.fire(true);}else if(!R.sent){R.fire(true);}R.sent=1;})
+   call({op:'poll',code:code,tok:R.tok,minT:(typeof MP!=='undefined'&&MP.minT)?MP.minT():undefined}).then(function(j){R.fails=0;if(!j.same){R.tok=j.tok;R.docs=j.docs||{};R.fire(true);}else if(!R.sent){R.fire(true);}R.sent=1;})
    .catch(function(e){R.fails++;R.subs.forEach(function(s){if(s.er&&R.fails===3)s.er(e);});}).then(function(){R.busy=false;});
   };
   R.fire=function(){R.subs.slice().forEach(function(s){s.emit();});};

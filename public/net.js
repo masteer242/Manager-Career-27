@@ -23,8 +23,19 @@ MP.init=function(){
 };
 MP.ref=function(p){return MP.db.doc('rooms/'+MP.code+(p?'/'+p:''));};
 MP.col=function(p){return MP.db.collection('rooms/'+MP.code+'/'+p);};
-MP.put=function(ref,data){return ref.set(data).catch(function(e){return new Promise(function(r){setTimeout(r,500+Math.random()*500);}).then(function(){return ref.set(data);});}).catch(function(e){MP.err='Write failed: '+(e&&e.message||e);if(typeof UI!=='undefined')toast(MP.err);});};
-MP.upd=function(ref,data){return ref.update(data).catch(function(e){MP.err='Update failed: '+(e&&e.message||e);});};
+/* All writes go through one queue, in the order they were made. Before this, two writes could race
+   (e.g. "I have played week 21" and "I am ready for week 22") and the older one could land last, so a
+   friend never saw you as ready and both games waited for each other forever. Queued writes also mean a
+   friend who sees your "ready" flag has already got every result/transfer you wrote before it. */
+MP.wq=Promise.resolve();
+MP.enqueue=function(fn,what){
+ var tries=0;
+ var run=function(){return fn().catch(function(e){if(++tries>=4)throw e;return new Promise(function(r){setTimeout(r,400*tries+Math.random()*400);}).then(run);});};
+ var job=MP.wq.then(run).then(function(v){MP.err=null;return v;},function(e){MP.err=what+' failed: '+(e&&e.message||e);if(typeof UI!=='undefined')toast(MP.err);});
+ MP.wq=job;return job;
+};
+MP.put=function(ref,data){data=JSON.parse(JSON.stringify(data));return MP.enqueue(function(){return ref.set(data);},'Write');};
+MP.upd=function(ref,data){data=JSON.parse(JSON.stringify(data));return MP.enqueue(function(){return ref.update(data);},'Update');};
 MP.makeCode=function(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ',s='';for(var i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s;};
 
 /* ---- lobby ---- */
@@ -47,7 +58,7 @@ MP.join=function(code,name){
  });
 };
 MP.putMe=function(patch){
- var cur=MP.members[MP.uid]||{};var d=Object.assign({},cur,patch,{uid:MP.uid,upd:Date.now()});
+ var cur=MP.members[MP.uid]||{};var d=Object.assign({},cur,patch,{uid:MP.uid,v:2,upd:Math.max(Date.now(),(cur.upd||0)+1)});
  if(d.ready==null)d.ready=0;if(d.t==null)d.t=0;
  MP.members[MP.uid]=d;return MP.put(MP.ref('m/'+MP.uid),d);
 };
@@ -55,12 +66,15 @@ MP.subscribe=function(){
  MP.unsub();
  var er=function(e){MP.err='Room connection: '+(e&&e.message||e);if(typeof UI!=='undefined')MP.refresh();};
  MP.subs.push(MP.ref().onSnapshot(function(s){MP.room=s.exists?s.data():null;MP.onRoom();},er));
- MP.subs.push(MP.col('m').onSnapshot(function(q){var m={};q.docs.forEach(function(d){m[d.id]=d.data();});MP.members=m;MP.onMembers();},er));
- MP.subs.push(MP.col('r').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.results=r;if(G&&G.mp)MP.reconcile();},er));
+ MP.subs.push(MP.col('m').onSnapshot(function(q){var m={};q.docs.forEach(function(d){m[d.id]=d.data();});
+  /* a poll can return an older copy of my own record than the one I just wrote: keep the newer one */
+  var mine=MP.members[MP.uid];if(mine&&(!m[MP.uid]||(m[MP.uid].upd||0)<(mine.upd||0)))m[MP.uid]=mine;
+  MP.members=m;MP.onMembers();},er));
+ MP.subs.push(MP.col('r').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.results=r;if(G&&G.mp){MP.reconcile();MP.check();}},er));
  MP.subs.push(MP.col('x').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.xdocs=r;MP.check();},er));
 };
 MP.unsub=function(){MP.subs.forEach(function(f){try{f();}catch(e){}});MP.subs=[];};
-MP.leave=function(){MP.unsub();MP.on=false;MP.lobby=false;MP.code=null;MP.room=null;MP.members={};MP.wait=null;if(G)G.mp=null;};
+MP.leave=function(){clearInterval(MP.hb);MP.unsub();MP.on=false;MP.lobby=false;MP.code=null;MP.room=null;MP.members={};MP.wait=null;if(G)G.mp=null;};
 MP.refresh=function(){if(typeof UI==='undefined')return;if(!G){if(MP.lobby)startScreen();}else if(UI.screen==='online'&&!document.getElementById('mod').innerHTML)render();};
 MP.onRoom=function(){
  if(MP.room&&MP.room.started&&!G&&MP.lobby&&!MP.busy){MP.startFromRoom();return;}
@@ -135,6 +149,7 @@ MP.h2hAt=function(t){return MP.ties(t).filter(function(x){return x.me&&x.hh;});}
 MP.needBarrier=function(t,ties){
  if(!G.mp.friends.length)return false;
  if(ties.length)return true;     /* any human match in a cup / Europe / head-to-head keeps every world identical */
+ if(G.week>=46)return true;      /* season end: final tables decide promotion, relegation and Europe, so everyone must have every result first */
  var sy=G.mp.sync;
  if(sy==='week')return true;
  if(sy==='month')return t%4===0;
@@ -191,13 +206,51 @@ MP.h2h=function(hc,ac,o){
  var res=MP.localize(r);MP.applyDeltas(res);delete MP.pend[key];return res;
 };
 
+/* ---- transfers: shared before the week they take effect, so every world moves the player at the same point ----
+   Each manager's signings/sales made before week t go in x/tr_<t>_<uid> (written every week, even when empty,
+   so a friend can tell "no transfers" from "not arrived yet"). Every world applies them just before it
+   plays week t (in order of week, then manager), so the computer clubs' squads stay identical everywhere. */
+MP.ST=['ovr','pot','age','fit','form','mor','chem','inj','injN','ban','yc','con','wage','val','dev','pp','loy','amb'];
+MP.sendTr=function(t){
+ var tr=(G.mp.outTr||[]).slice();
+ /* a player leaving my club takes his ratings, fitness and contract as they are in my world, so the computer club
+    (or free-agent pool) gets exactly the same player in every friend's world */
+ tr.forEach(function(x){if(x.from!==G.user)return;var p=G.players[x.p];if(!p)return;var st={};MP.ST.forEach(function(k){if(p[k]!==undefined)st[k]=p[k];});x.st=st;});
+ G.mp.outTr=[];G.mp.myTr={t:t,tr:tr};
+ return MP.put(MP.ref('x/tr_'+t+'_'+MP.uid),{t:t,uid:MP.uid,tr:tr});
+};
+MP.applyTrList=function(list){
+ (list||[]).forEach(function(x){
+  var p=G.players[x.p];if(!p||p.nm!==x.nm||x.to===G.user||x.from===G.user)return;
+  if((p.club||null)!==(x.from||null))return;
+  MP.applying=true;try{if(x.to&&G.clubs[x.to])moveTo(p,G.clubs[x.to],x.fee||0,calcWage(p,G.clubs[x.to].lg),3,false);else if(!x.to)releaseP(p);}finally{MP.applying=false;}
+  if(x.st)Object.assign(p,x.st);
+ });
+};
+MP.applyTr=function(t){
+ if(!G||!G.mp)return;
+ var docs=Object.keys(MP.xdocs).map(function(k){return MP.xdocs[k];}).filter(function(d){return d&&d.tr&&d.uid&&d.uid!==MP.uid&&d.t<=t&&!G.mp.applied['tr_'+d.t+'_'+d.uid];});
+ docs.sort(function(a,b){return a.t-b.t||(a.uid<b.uid?-1:a.uid>b.uid?1:0);});
+ var touched={};
+ docs.forEach(function(d){G.mp.applied['tr_'+d.t+'_'+d.uid]=1;MP.applyTrList(d.tr);(d.tr||[]).forEach(function(x){touched[x.from]=1;touched[x.to]=1;});});
+ if(G.mp.myTr&&G.mp.myTr.t===t)G.mp.myTr.tr.forEach(function(x){touched[x.from]=1;touched[x.to]=1;});
+ /* My own moves happened straight away, a friend's only now, so the same week's moves land in a different order in each
+    world. Put the lists they touch back into one fixed order (by player id) so every world reads them the same way. */
+ var byId=function(a,b){return (+String(a).slice(1))-(+String(b).slice(1));};
+ Object.keys(touched).forEach(function(id){var c=G.clubs[id];if(c&&id!==G.user&&!MP.isFriendClub(id))c.sq.sort(byId);});
+ G.fa.sort(byId);
+};
+
 /* ---- gate: called before every simulated week ---- */
 MP.gate=function(){
  if(!MP.on||!G.mp)return Promise.resolve(true);
  var t=tAbs()+1,ties=MP.ties(t);
- if(!MP.needBarrier(t,ties)){return Promise.resolve(true);}
+ if(!MP.needBarrier(t,ties)){
+  MP.sendTr(t);MP.applyTr(t);
+  return Promise.resolve(true);
+ }
  if(MP.wait)return Promise.resolve(false);
- var jobs=[MP.putMe({ready:t,t:tAbs(),year:G.year,week:G.week})];
+ var jobs=[MP.sendTr(t),MP.putMe({ready:t,t:tAbs(),year:G.year,week:G.week})];
  var mine=ties.filter(function(x){return x.me;});
  if(mine.length){
   var snap=MP.snap(U(),true);
@@ -215,9 +268,23 @@ MP.gate=function(){
  return Promise.all(jobs).then(function(){
   return new Promise(function(resolve){
    MP.wait={t:t,ties:ties,resolve:resolve,since:Date.now()};
+   clearInterval(MP.hb);MP.hb=setInterval(function(){if(!MP.wait){clearInterval(MP.hb);return;}MP.putMe({});},8000);
    MP.showWait();MP.check();
   });
  });
+};
+/* oldest week any manager in the room still needs documents for (the room service skips older ones) */
+MP.minT=function(){
+ if(!G||!G.mp||!MP.on)return undefined;
+ var lo=tAbs();G.mp.friends.forEach(function(f){var m=MP.members[f.uid];lo=Math.min(lo,m?(m.t||0):0);});
+ return Math.max(0,lo-3);
+};
+MP.ownerOf=function(clubId){if(clubId===G.user)return MP.uid;var f=MP.friendOf(clubId);return f?f.uid:null;};
+MP.passed=function(uid,t){var m=MP.members[uid]||{};return (m.t||0)>=t;};
+MP.localTie=function(x){
+ var side=function(id){var u=MP.ownerOf(id);return {snap:MP.snap(C(id),id===G.user),uid:u||MP.aiUid(id)};};
+ var h=side(x.h),a=side(x.a);
+ MP.pend[x.key]=MP.compute(h.snap,h.uid,a.snap,a.uid,x.key);
 };
 MP.waiting=function(){
  var w=MP.wait;if(!w)return [];
@@ -228,6 +295,12 @@ MP.waiting=function(){
 MP.check=function(){
  var w=MP.wait;if(!w){return;}
  if(MP.waiting().length){MP.showWait();return;}
+ /* every friend has written their transfers for this week (and their result for last week) before marking
+    ready, but those can reach us a moment after the "ready" flag itself: wait until they have arrived */
+ var lagging=G.mp.friends.some(function(f){var m=MP.members[f.uid]||{};if(!(m.v>=2))return false;
+  if(!MP.xdocs['tr_'+w.t+'_'+f.uid])return true;
+  return G.week>=1&&!MP.results[f.uid+'_'+(w.t-1)];});
+ if(lagging){MP.showWait(true);return;}
  /* all friends are ready: resolve the shared matches */
  var need=false;
  w.ties.forEach(function(x){
@@ -235,20 +308,27 @@ MP.check=function(){
   var resDoc=MP.xdocs[x.key+'_res'];
   if(resDoc){MP.pend[x.key]=JSON.parse(resDoc.json);return;}
   if(x.me&&x.hh&&x.h===G.user){
-   var fd=MP.xdocs[x.key+'_'+x.fid];if(!fd){need=true;return;}
+   var fd=MP.xdocs[x.key+'_'+x.fid];if(!fd){if(MP.passed(x.fid,w.t))MP.localTie(x);else need=true;return;}
    var my=MP.xdocs[x.key+'_'+MP.uid];var mySnap=my?JSON.parse(my.snap):MP.snap(U(),true);
    if(!w['c'+x.key]){w['c'+x.key]=1;
     var res=MP.compute(mySnap,MP.uid,JSON.parse(fd.snap),x.fid,x.key);
     MP.pend[x.key]=res;
     MP.put(MP.ref('x/'+x.key+'_res'),{key:x.key,json:JSON.stringify(res)});
    }
-  }else need=true;
+  }else{
+   /* whoever plays this tie posts the result; if they have already played past this week without posting it, the
+      tie never existed in their world (only possible after the worlds drifted in a catch-up mode): play it here
+      rather than wait forever */
+   var resp=MP.ownerOf(x.hh?x.h:x.hum);
+   if(resp&&resp!==MP.uid&&MP.passed(resp,w.t))MP.localTie(x);else need=true;
+  }
  });
  if(need){MP.showWait(true);return;}
- var rs=w.resolve;MP.wait=null;if(typeof closeModal==='function')closeModal();rs(true);
+ MP.reconcile();MP.applyTr(w.t);
+ var rs=w.resolve;MP.wait=null;clearInterval(MP.hb);if(typeof closeModal==='function')closeModal();rs(true);
 };
 MP.cancelWait=function(){
- var w=MP.wait;if(!w)return;MP.wait=null;MP.putMe({ready:tAbs()});closeModal();w.resolve(false);
+ var w=MP.wait;if(!w)return;MP.wait=null;clearInterval(MP.hb);MP.putMe({ready:tAbs()});closeModal();w.resolve(false);
 };
 MP.showWait=function(h2hStage){
  var w=MP.wait;if(!w||typeof openModal!=='function')return;
@@ -261,8 +341,7 @@ MP.showWait=function(h2hStage){
 /* ---- after each simulated week ---- */
 MP.afterWeek=function(t,userRes){
  var list=userRes.map(function(u){return {comp:u.comp,t:u.t,h:u.res.h,a:u.res.a,gh:u.res.gh,ga:u.res.ga,pens:u.pens||null};});
- var tr=(G.mp.outTr||[]).slice();G.mp.outTr=[];
- MP.put(MP.ref('r/'+MP.uid+'_'+t),{uid:MP.uid,t:t,list:list,tr:tr});
+ MP.put(MP.ref('r/'+MP.uid+'_'+t),{uid:MP.uid,t:t,list:list,tr:[]});
  MP.putMe({t:t,year:G.year,week:G.week,club:G.user,last:list.length?list[list.length-1]:null});
  MP.reconcile();
 };
@@ -273,11 +352,7 @@ MP.reconcile=function(){
  Object.keys(MP.results).forEach(function(id){
   var d=MP.results[id];if(!d||d.uid===MP.uid||G.mp.applied[id])return;
   G.mp.applied[id]=1;
-  (d.tr||[]).forEach(function(x){
-   var p=G.players[x.p];if(!p||p.nm!==x.nm||x.to===G.user||x.from===G.user)return;
-   if((p.club||null)!==(x.from||null))return;
-   MP.applying=true;try{if(x.to&&G.clubs[x.to])moveTo(p,G.clubs[x.to],x.fee||0,calcWage(p,G.clubs[x.to].lg),3,false);else if(!x.to)releaseP(p);}finally{MP.applying=false;}
-  });
+  MP.applyTrList(d.tr);   /* rooms started before transfers moved to x/tr_ docs */
   (d.list||[]).forEach(function(it){
    if(it.t!=='lg'||it.h===G.user||it.a===G.user)return;
    if(!G.clubs[it.h]||!G.clubs[it.a])return;

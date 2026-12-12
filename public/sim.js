@@ -450,7 +450,7 @@ function knock(h,a,neutral){
 var WK={};
 function stepWeek(userMatch){
  var w=G.week+1;
- if(w>46)return endSeason();
+ if(w>46)return seeded('end',endSeason);
  G.week=w;
  var rep=[];
  var ml=matchesForWeek(w);
@@ -552,7 +552,8 @@ function weeklyUser(){
  /* income */
 
  /* monthly growth */
- if(G.week%4===0){seeded('grow',function(){Object.keys(G.players).forEach(function(id){growMonth(G.players[id]);});});}
+ /* each player gets their own seeded draw: one extra local player can no longer shift every other player's growth */
+ if(G.week%4===0){Object.keys(G.players).forEach(function(id){seeded('grow|'+id,function(){growMonth(G.players[id]);});});}
  if(G.week%4===0){Object.keys(G.players).forEach(function(id){var p=G.players[id];p.val=calcVal(p);});}
  if(G.cool>0)G.cool--;
  scoutTick();
