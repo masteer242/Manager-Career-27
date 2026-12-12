@@ -1,6 +1,6 @@
 'use strict';
 /* Standalone-website room service: gives net.js the same tiny db API the Claude artifact runtime offered,
-   but backed by the Netlify function at /api/db (see netlify/functions/db.mjs). Only active when no
+   but backed by /api/db (Cloudflare: src/worker.js; old Netlify version: netlify/functions/db.mjs). Only active when no
    `claude` runtime exists, so the single-file artifact build keeps working unchanged. */
 (function(){
  if(typeof window==='undefined'||typeof window.claude!=='undefined')return;
