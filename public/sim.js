@@ -362,6 +362,7 @@ function applyMatch(res,comp,o){
    p.s.m++;p.mn=(p.mn||0)+mn;
    p.fit=clamp(p.fit-(isStart?(10+ (p.age>=31?5:0)+(100-(p.fit))*0.05):(mn>5?4:1)),12,100);
    var r=res.rat[id];p.rh=(p.rh||[]);p.rh.push(r);if(p.rh.length>5)p.rh.shift();
+   if(mn>=20&&r){p.s.rs=(p.s.rs||0)+r;p.s.rn=(p.s.rn||0)+1;}
    var avg=p.rh.reduce(function(a,b){return a+b;},0)/p.rh.length;
    p.form=clamp((avg-6.5)*3.4,-9,9);
    p.chem=Math.min(100,(p.chem||50)+(isStart?2.0:1.0));
