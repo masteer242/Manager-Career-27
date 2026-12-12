@@ -75,12 +75,13 @@ function potReviewPlayer(p){
 /* run for every player; returns the user's changes for the inbox / season summary */
 function seasonPotentialReview(){
  var mine=[];
- var run=function(){
+ /* each player draws from their own seeded stream, so online worlds with different player sets stay in step */
+ (function(){
   Object.keys(G.players).forEach(function(id){
    var p=G.players[id];if(!p||!p.club)return;
    /* in online games other humans' players come from their own save */
    if(typeof MP!=='undefined'&&MP.on&&G.mp&&p.club!==G.user&&MP.isHumanId(p.club))return;
-   var res=potReviewPlayer(p);if(!res)return;
+   var res=seeded('pot|'+id,function(){return potReviewPlayer(p);});if(!res)return;
    var old=p.pot,cap=Math.max(POTB.maxPot,Math.round(old));
    var nw=clamp(old+res.d,p.ovr,res.d>0?cap:99);
    var d=Math.round(nw)-Math.round(old);if(!d)return;
@@ -90,8 +91,7 @@ function seasonPotentialReview(){
    if(p.club===G.user)mine.push({id:id,nm:p.nm,age:p.age,pos:p.pos,d:d,pot:Math.round(nw),why:res.why});
    else if(d>=3&&nw>=85)quiet(function(){addNews('season',p.nm+' ('+cl.nm+') is tipped for the very top after a breakout season',id);});
   });
- };
- seeded('potreview',run);
+ })();
  mine.sort(function(a,b){return b.d-a.d;});
  if(mine.length){
   var up=mine.filter(function(m){return m.d>0;}),dn=mine.filter(function(m){return m.d<0;});
