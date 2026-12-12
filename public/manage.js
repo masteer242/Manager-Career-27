@@ -693,7 +693,7 @@ function applyCustom(cu){
 }
 function newGame(set,clubId,customs,mp){
  initDefs();
- G={set:set,year:2026,week:0,user:clubId,players:{},clubs:{},leagues:{},pid:0,nid:0,mid:0,news:[],inbox:[],know:{},shortlist:[],fa:[],reports:[],cool:0,sl:{},forceStart:{},benchNext:{},eventsOn:true,over:null,board:null};
+ G={set:set,year:2026,week:0,tenV:1,user:clubId,players:{},clubs:{},leagues:{},pid:0,nid:0,mid:0,news:[],inbox:[],know:{},shortlist:[],fa:[],reports:[],cool:0,sl:{},forceStart:{},benchNext:{},eventsOn:true,over:null,board:null};
  _pidCache=null;
  if(mp){G.mp={code:mp.code,seed:mp.seed,sync:mp.sync,me:mp.me,friends:mp.friends||[],ghost:[],real:{},applied:{}};MP.on=true;R=mulberry32(hash(String(mp.seed)));}else{MP.on=false;}
  buildWorld();
