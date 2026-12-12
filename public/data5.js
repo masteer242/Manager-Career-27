@@ -137,8 +137,8 @@
   if((p[0]==='Micky van de Ven'||p[0]==='Pedro Porro')&&p[5].indexOf('K')<0)p[5]+='K';
   return p.join(',');}));
 
- /* ---- prime-age players were given no room to grow (pot = ovr): give everyone 27 or under a small minimum ---- */
- function minGap(age){return age<=19?8:age<=21?6:age<=23?4:age<=25?3:age<=27?2:0;}
+ /* ---- prime-age players were given no room to grow (pot = ovr): give everyone 29 or under a small minimum (players grow until 29) ---- */
+ function minGap(age){return age<=19?8:age<=21?6:age<=23?5:age<=25?4:age<=27?3:age<=29?2:0;}
  Object.keys(STARS).forEach(function(c){save(c,rows(c).map(function(r){var p=r.split(','),age=+p[1],ov=+p[3],pot=+p[4],g=minGap(age);
   if(g&&pot<ov+g){p[4]=String(Math.min(95,ov+g));}return p.join(',');}));});
 })();
