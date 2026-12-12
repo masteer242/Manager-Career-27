@@ -143,6 +143,17 @@
  save('Man United',rows('Man United').map(function(r){var p=r.split(','),age=+p[1],d=age>=24?3:2;
   p[3]=String(+p[3]-d);p[4]=String(age>29?+p[3]:Math.max(+p[3],+p[4]-2));return p.join(',');}));
 
+ /* ---- other leagues: nudge clubs that are rated far from their real 2026-27 form (league tables, autumn 2026).
+    + = playing above their squad ratings, - = struggling. Same idea as the Man United fix, but smaller. ---- */
+ var FORM={
+  /* La Liga */ 'Barcelona':1,'Real Madrid':-1,'Real Betis':1,'Sevilla':1,'Alaves':1,'Deportivo':1,'Celta Vigo':-1,'Valencia':-1,
+  /* Bundesliga */ 'Borussia Dortmund':1,'SC Freiburg':1,'Werder Bremen':1,'Elversberg':2,"Borussia M'gladbach":-2,'Schalke 04':-1,'Union Berlin':-1,
+  /* Serie A */ 'Lazio':2,'Como':1,'Frosinone':1,'Torino':1,'Cagliari':1,'Napoli':-1,'Fiorentina':-2,'Parma':-1,'Udinese':-1,
+  /* Ligue 1 (early table, so only small changes) */ 'Monaco':1,'Lyon':1,'Paris FC':1,'Marseille':-1
+ };
+ Object.keys(FORM).forEach(function(c){var d=FORM[c];if(!STARS[c])return;save(c,rows(c).map(function(r){var p=r.split(','),age=+p[1];
+  p[3]=String(+p[3]+d);p[4]=String(d>0?Math.min(95,+p[4]+d):(age>29?Math.min(+p[4],+p[3]):Math.max(+p[3],+p[4]+d)));return p.join(',');}));});
+
  /* ---- prime-age players were given no room to grow (pot = ovr): give everyone 29 or under a small minimum (players grow until 29) ---- */
  function minGap(age){return age<=19?8:age<=21?6:age<=23?5:age<=25?4:age<=27?3:age<=29?2:0;}
  Object.keys(STARS).forEach(function(c){save(c,rows(c).map(function(r){var p=r.split(','),age=+p[1],ov=+p[3],pot=+p[4],g=minGap(age);
@@ -186,7 +197,12 @@ function seedFreeAgents(){
 }
 
 /* ---- preferred formations (otherwise a club's shape is random) ---- */
-var CLUB_FM={'Tottenham':'4-2-3-1'};
+var CLUB_FM={'Tottenham':'4-2-3-1',
+ 'Arsenal':'4-3-3','Man City':'4-2-3-1','Liverpool':'4-2-3-1','Chelsea':'4-2-3-1','Newcastle':'4-3-3','Aston Villa':'4-2-3-1','Brighton':'4-2-3-1','Crystal Palace':'3-4-2-1',
+ 'Real Madrid':'4-3-3','Barcelona':'4-2-3-1','Atletico Madrid':'4-4-2','Athletic Club':'4-2-3-1','Villarreal':'4-4-2','Real Sociedad':'4-3-3',
+ 'Bayern Munich':'4-2-3-1','Borussia Dortmund':'3-4-2-1','Bayer Leverkusen':'3-4-2-1','SC Freiburg':'4-2-3-1',
+ 'Inter':'3-5-2','Juventus':'3-4-2-1','AC Milan':'3-5-2','Atalanta':'3-4-2-1','Roma':'3-4-2-1','Lazio':'4-3-3','Como':'4-2-3-1','Bologna':'4-2-3-1',
+ 'Paris Saint-Germain':'4-3-3','Ajax':'4-3-3','PSV':'4-3-3','Feyenoord':'4-3-3','Galatasaray':'4-2-3-1','Celtic':'4-3-3'};
 
 /* ---- secondary positions: "POS:penalty" (0 = as good as his main position, 2-3 = very comfortable, 4-5 = can do a job).
    Without an entry a player uses the general position table (e.g. a CM at CB loses 12). ---- */
@@ -218,5 +234,22 @@ var ALT_POS={
  'Marcos Llorente':'RB:0,RW:2','Federico Valverde':'CM:0,RB:3,RW:2','Aurelien Tchouameni':'CB:3','Eduardo Camavinga':'CM:0,LB:3',
  'Jamal Musiala':'LW:2','Jude Bellingham':'CM:0','Pedri':'CAM:1','Raphinha':'RW:0,CAM:3','Lamine Yamal':'CAM:3','Vitinha':'CDM:0',
  'Joao Neves':'CDM:0','Warren Zaire-Emery':'RB:3','Ousmane Dembele':'ST:2','Kylian Mbappe':'LW:0','Rafael Leao':'ST:3','Frenkie de Jong':'CDM:0,CB:4',
- 'Jules Kounde':'CB:0','Nuno Mendes':'LW:4','Theo Hernandez':'LW:4','Bruno Guimaraes':'CDM:0','Elliot Anderson':'CDM:1,CAM:2'
+ 'Jules Kounde':'CB:0','Nuno Mendes':'LW:4','Theo Hernandez':'LW:4','Bruno Guimaraes':'CDM:0','Elliot Anderson':'CDM:1,CAM:2',
+ /* Bundesliga */
+ 'Konrad Laimer':'CDM:1,CM:2,LB:2','Aleksandar Pavlovic':'CDM:0','Michael Olise':'CAM:2,LW:3','Serge Gnabry':'LW:1,CAM:3','Alphonso Davies':'LW:4',
+ 'Josip Stanisic':'CB:1,LB:2','Luis Diaz':'ST:3,RW:2','Felix Nmecha':'CDM:1,CAM:3','Julian Ryerson':'LB:1','Ramy Bensebaini':'CB:2','Marcel Sabitzer':'CDM:1,CAM:3',
+ /* La Liga */
+ 'Arda Guler':'CM:2,RW:2','Trent Alexander-Arnold':'CM:4','Vinicius Junior':'ST:3','Rodrygo':'LW:1,ST:3','Brahim Diaz':'RW:1,LW:2',
+ 'Fermin Lopez':'CM:1,LW:3','Dani Olmo':'CM:2,LW:2','Gavi':'CAM:2,CDM:3','Eric Garcia':'RB:2,CDM:2','Alejandro Balde':'LW:4','Karim Adeyemi':'ST:2,RW:1',
+ 'Koke':'CDM:0','Pablo Barrios':'CDM:1,CAM:3','Giuliano Simeone':'RB:3','Julian Alvarez':'CAM:3','Alejandro Grimaldo':'LW:3','Morten Hjulmand':'CM:1',
+ 'Denzel Dumfries':'RW:3','Marc Casado':'CM:1','Nico Williams':'RW:1','Mikel Oyarzabal':'LW:1,CAM:3','Dani Ceballos':'CAM:2',
+ /* Serie A */
+ 'Federico Dimarco':'LW:3,CB:4','Nicolo Barella':'CDM:2,CAM:3','Henrikh Mkhitaryan':'CAM:1','Hakan Calhanoglu':'CDM:0','Carlos Augusto':'CB:2,LW:4',
+ 'Scott McTominay':'CAM:1,CDM:2','Giovanni Di Lorenzo':'CB:2','Matteo Politano':'RB:4','Frank Anguissa':'CDM:0','Kevin De Bruyne':'CM:1',
+ 'Weston McKennie':'RB:3,CAM:2,RW:4','Andrea Cambiaso':'RB:0,LW:4','Teun Koopmeiners':'CAM:0,CDM:2','Kenan Yildiz':'CAM:2,ST:3','Manuel Locatelli':'CDM:0',
+ 'Pierre Kalulu':'RB:1','Ruben Loftus-Cheek':'CAM:1','Christian Pulisic':'CAM:2,LW:1','Luka Modric':'CDM:2,CAM:2','Alexis Saelemaekers':'RB:2,LW:2',
+ 'Kenneth Taylor':'CAM:2',
+ /* Ligue 1 and elsewhere */
+ 'Fabian Ruiz':'CDM:2','Desire Doue':'CAM:1,LW:1','Khvicha Kvaratskhelia':'CAM:4','Lucas Beraldo':'LB:3,CDM:4','Bradley Barcola':'ST:3,RW:2',
+ 'Fredrik Aursnes':'RB:1,CDM:1,LB:3','Gabriel Sara':'CM:1','Leroy Sane':'LW:1,CAM:3','Federico Chiesa':'LW:1,ST:3','Joao Felix':'ST:2,LW:2','Julian Brandt':'CM:3,LW:3'
 };
