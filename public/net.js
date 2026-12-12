@@ -75,7 +75,7 @@ MP.subscribe=function(){
 };
 MP.unsub=function(){MP.subs.forEach(function(f){try{f();}catch(e){}});MP.subs=[];};
 MP.leave=function(){clearInterval(MP.hb);MP.unsub();MP.on=false;MP.lobby=false;MP.listening=false;MP.jst=null;MP.code=null;MP.room=null;MP.members={};MP.wait=null;if(G)G.mp=null;};
-MP.refresh=function(){if(typeof UI==='undefined')return;if(!G){if(MP.lobby)startScreen();}else if(UI.screen==='online'&&!document.getElementById('mod').innerHTML)render();};
+MP.refresh=function(){if(typeof UI==='undefined')return;if(!G){if(MP.lobby)startScreen();}else if(UI.screen==='online'&&!((document.getElementById('mod')||{}).innerHTML))render();};
 MP.onRoom=function(){
  if(MP.room&&MP.room.career&&MP.onCareerRoom){MP.onCareerRoom();return;}   /* join-code rooms: see joincode.js */
  if(MP.room&&MP.room.started&&!G&&MP.lobby&&!MP.busy){MP.startFromRoom();return;}

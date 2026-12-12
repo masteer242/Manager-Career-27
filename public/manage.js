@@ -1,8 +1,10 @@
 'use strict';
 /* ================= MANAGE: transfers, scouting, scenarios, board, season rollover ================= */
-function windowOpen(){return (G.week<=5)||(G.week>=24&&G.week<=27);}
+/* January window: the weeks dated in January (week 27 = early Jan ... week 30 = late Jan); it shuts after week 30 (31 Jan) */
+var JAN_OPEN=27,JAN_CLOSE=30;
+function windowOpen(){return (G.week<=5)||(G.week>=JAN_OPEN&&G.week<=JAN_CLOSE);}
 function windowName(){return G.week<=5?'Summer':'January';}
-function windowLeft(){return G.week<=5?5-G.week:27-G.week;}
+function windowLeft(){return G.week<=5?5-G.week:JAN_CLOSE-G.week;}
 
 /* ---------- views with scouting fuzz ---------- */
 function bestScout(){var s=U().st.scouts;return s.length?Math.max.apply(null,s.map(function(x){return x.ab;})):1;}
@@ -158,7 +160,7 @@ function incomingBids(){
  });
 }
 function aiTransfers(){
- if(G.week===6||G.week===28){finishWindow();}
+ if(G.week===6||G.week===JAN_CLOSE+1){finishWindow();}
  if(!windowOpen())return;
  incomingBids();
  if(MP.on&&G.mp)return seeded('aix',aiTransfers2);

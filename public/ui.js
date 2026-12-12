@@ -152,7 +152,7 @@ SCR.inbox=function(){
   else if(m.type==='decision')s+='<div class="sm a">→ '+esc(m.opts[m.choice].t)+(m.out?' · '+esc(m.out):'')+'</div>';
   if(m.type==='bid'&&!m.done)s+='<div class="row" style="margin-top:6px"><button class="btn p sm" data-a="bid" data-m="'+m.id+'" data-v="accept">Accept '+fmtM(m.data.fee)+'</button><button class="btn sm" data-a="bid" data-m="'+m.id+'" data-v="counter">Ask for +20%</button><button class="btn d sm" data-a="bid" data-m="'+m.id+'" data-v="reject">Reject</button><button class="btn sm" data-a="pl" data-id="'+m.data.pid+'">View player</button></div>';
   else if(m.type==='bid')s+='<div class="sm mut">'+esc(m.choice||'')+'</div>';
-  if(m.type==='scout'&&G.players[m.data.pid])s+='<button class="btn sm" data-a="pl" data-id="'+m.data.pid+'">View report</button>';
+  if(m.type==='scout'&&m.data&&G.players[m.data.pid])s+='<button class="btn sm" data-a="pl" data-id="'+m.data.pid+'">View report</button>';
   return s+'</div>';}).join('');
  return h;
 };

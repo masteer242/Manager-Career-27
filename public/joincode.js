@@ -70,9 +70,9 @@ MP.onRequests=function(){
  rq.forEach(function(m){var k=m.uid+'|'+m.club+'|'+m.upd;if(MP.asked[k])return;MP.asked[k]=1;
   if(typeof toast==='function')toast(m.name+' wants to join your career as '+(G.clubs[m.club]?G.clubs[m.club].nm:m.club));
   var mod=document.getElementById('mod');
-  if(mod&&!mod.innerHTML&&!advancing&&!(UI.mq&&UI.mq.length))MP.showRequest(m);
+  if(!(mod&&mod.innerHTML)&&!advancing&&!(UI.mq&&UI.mq.length))MP.showRequest(m);
  });
- if(typeof render==='function'&&G&&!document.getElementById('mod').innerHTML&&!advancing)render();
+ var md=document.getElementById('mod');if(typeof render==='function'&&G&&!(md&&md.innerHTML)&&!advancing)render();
 };
 MP.showRequest=function(m){
  var c=G.clubs[m.club];

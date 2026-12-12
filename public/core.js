@@ -303,6 +303,6 @@ function addNews(cat,txt,pid){
  if(G.news.length>160)G.news.length=160;
 }
 function addMsg(type,title,body,data){
- var m={id:++G.mid,w:G.week,y:G.year,type:type,title:title,body:body,data:data||null,done:false,read:false};
+ var m={id:++G.mid,w:G.week,y:G.year,type:type,title:title,body:body,data:data||{},done:false,read:false};
  G.inbox.unshift(m);if(G.inbox.length>80)G.inbox.length=80;return m;
 }

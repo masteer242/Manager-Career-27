@@ -39,8 +39,8 @@ function calMarks(w){
  var m=[];
  if(w===1)m.push('🔁 Summer window open (closes after week 5)');
  if(w===5)m.push('🔁 Summer deadline day');
- if(w===24)m.push('🔁 January window opens');
- if(w===27)m.push('🔁 January deadline day');
+ if(w===JAN_OPEN)m.push('🔁 January window opens');
+ if(w===JAN_CLOSE)m.push('🔁 January deadline day (window shuts 31 Jan)');
  if(w===46)m.push('🏁 Final week of the season');
  return m;
 }
@@ -54,9 +54,9 @@ function simTargets(){
  /* next game against a friend (league meetings are known all season; cup / European meetings once drawn) */
  var pw=online?calFind(calIsPvp,nxt):0;
  add('🆚','Next PvP game',pw,!online?'Only in an online room with friends':(!pw?'No game against a friend scheduled yet':''));
- /* windows: open while week 24-27 has been reached; stop on the first open week / on deadline day */
- add('🔁','January window opens',25,G.week>=24?(G.week<=27?'The January window is open now':'Already passed this season'):'');
- add('⏰','January deadline day',28,G.week>=27?(G.week===27?'It is deadline day now':'Already passed this season'):'');
+ /* windows: open while G.week is JAN_OPEN..JAN_CLOSE; stop on the first open week / on deadline day */
+ add('🔁','January window opens',JAN_OPEN+1,G.week>=JAN_OPEN?(G.week<=JAN_CLOSE?'The January window is open now':'Already passed this season'):'');
+ add('⏰','January deadline day',JAN_CLOSE+1,G.week>=JAN_CLOSE?(G.week===JAN_CLOSE?'It is deadline day now':'Already passed this season'):'');
  add('🏆','Next cup tie',calFind(function(e){return e.t==='cup'&&e.tbd!=='bye';},nxt),'');
  if(!t[t.length-1].w)t[t.length-1].why='No cup tie left this season';
  add('⭐','Next European game',calFind(function(e){return e.t==='ucl'||e.t==='uel';},nxt),'');
@@ -70,7 +70,7 @@ function simTargetBtns(cls){
  }).join('');
 }
 ACT.simmenu=function(){
- openModal('<h2>Simulate to…</h2><div class="mut sm" style="margin-bottom:10px">Every week before the target is simulated with your current lineup, and you stop just before it so you can set up. A decision in your inbox, or the end of the season, stops the run early.'+(MP.on&&G.mp?' Online, you still wait for friends at sync points along the way.':'')+'</div><div class="simgrid">'+simTargetBtns()+'</div><div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-a="go" data-s="calendar">Open the full calendar</button></div>');
+ openModal('<h2>Simulate to…</h2><div class="mut sm" style="margin-bottom:10px">Every week before the target is simulated with your current lineup, and you stop just before it so you can set up. Your assistant handles routine inbox decisions; a big decision, or the end of the season, stops the run early.'+(MP.on&&G.mp?' Online, you still wait for friends at sync points along the way.':'')+'</div><div class="simgrid">'+simTargetBtns()+'</div>'+simAutoToggle()+'<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-a="go" data-s="calendar">Open the full calendar</button></div>');
 };
 
 SCR.calendar=function(){
@@ -97,15 +97,30 @@ SCR.calendar=function(){
   rows+='<tr'+(cl?' class="'+cl.trim()+'"':'')+(past?' style="opacity:.6"':'')+'><td><b>'+w+'</b><div class="mut sm">'+dateOf(w).replace(/ 20\d\d$/,'')+'</div></td><td>'+cells+'</td><td class="r">'+btn+'</td></tr>';
  }
  var h='<h2>Calendar · season '+G.year+'/'+String((G.year+1)%100).padStart(2,'0')+'</h2>'
-  +'<div class="card"><h3 style="margin-top:0">Simulate to…</h3><div class="simgrid">'+simTargetBtns()+'</div>'
+  +'<div class="card"><h3 style="margin-top:0">Simulate to…</h3><div class="simgrid">'+simTargetBtns()+'</div>'+simAutoToggle()
   +'<div class="row wrap" style="margin-top:10px"><span class="mut sm" style="flex:1 1 320px">Or pick any week below and press <b>Sim until here</b>. You stop right before it; your matches use your current lineup.</span><span class="spacer"></span>'
   +'<button class="btn" data-a="simto" data-w="'+(nxt+4)+'">+4 weeks</button><button class="btn" data-a="simto" data-w="'+(nxt+12)+'">+12 weeks</button></div></div>';
  return h+'<div class="card" style="padding:6px"><table><tr><th>Wk</th><th>Your matches</th><th></th></tr>'+rows+'</table></div>';
 };
 
+/* While simulating, the assistant answers routine inbox decisions with the safe option, so a run is not stopped every few weeks.
+   Anything not in this table (e.g. the board wanting to sell a key player) still stops the run. */
+var SIM_AUTO={clash:0,night:1,unhappy:1,rumour:0,wonder:2,fit:0,captain:1,media:1,charity:1,subhero:2,formdrop:2,slump:1,injury:-1};
+function simAutoDecide(){
+ if(G.simAuto===false)return;
+ pendingDecisions().forEach(function(m){
+  if(!(m.kind in SIM_AUTO)||!m.opts||!m.opts.length)return;
+  var i=SIM_AUTO[m.kind];if(i<0||i>=m.opts.length)i=m.opts.length-1;
+  resolve(m.id,i);m.auto=1;
+  addNews('club','Assistant: '+m.title+' → '+m.opts[i].t);
+ });
+}
+function simAutoToggle(){return '<label class="row sm" style="gap:6px;margin-top:8px;cursor:pointer"><input type="checkbox" data-a="simauto" '+(G.simAuto===false?'':'checked')+'> Let your assistant answer routine inbox decisions while simulating (big ones, like the board selling a key player, still stop the run)</label>';}
+ACT.simauto=function(d,e){G.simAuto=!!(e&&e.target&&e.target.checked);};
 function simUntil(w){
  if(advancing)return;
  if(G.over){overModal();return;}
+ simAutoDecide();
  if(pendingDecisions().length){toast('Answer your pending decisions first.');UI.screen='inbox';render();return;}
  if(MP.wait){MP.showWait();return;}
  if(G.week+1>=w){toast('That is already your next week.');return;}
@@ -115,6 +130,7 @@ function simUntil(w){
    try{stepWeek();}catch(e){console.error(e);toast('Error: '+e.message);advancing=false;render();return;}
    n++;
    if(G.over||G.seasonSummary&&!G.seasonSummary.shown){advancing=false;render();checkEnd();return;}
+   simAutoDecide();
    if(pendingDecisions().length){advancing=false;toast('Stopped after '+n+' week'+(n>1?'s':'')+': a decision needs you.');UI.screen='inbox';render();return;}
    if(G.week+1>=w||G.week===0){advancing=false;UI.screen='calendar';render();toast('Simulated '+n+' week'+(n>1?'s':''));return;}
    setTimeout(loop,0);
