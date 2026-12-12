@@ -1,4 +1,4 @@
-/* ---------- end-of-season potential review ----------
+/* ---------- end-of-season potential review (ages up to 29) ----------
    Young players who play a lot and play well can raise their potential (POT).
    Young players who barely play can see it slip a little.
    Called from endSeason() BEFORE stats are reset and players age.
@@ -20,7 +20,8 @@ var POTB={
  maxPot:95,          /* boosts never push potential above this (unless it already is) */
  dropMins:400        /* under this many minutes a 19-23 year old can stall */
 };
-function potAgeFactor(a){return a<=18?1.35:a<=20?1.2:a<=22?1:a===23?0.75:a===24?0.55:a===25?0.35:a<=27?0.15:0;}
+/* potential can rise until 29 (growth stops at 30), with smaller jumps as players get older */
+function potAgeFactor(a){return a<=18?1.35:a<=20?1.2:a<=22?1:a===23?0.85:a===24?0.7:a===25?0.6:a===26?0.5:a===27?0.4:a<=29?0.3:0;}
 function potSeasonAvg(p){
  var s=p.s||{};
  if(s.rn>=5)return s.rs/s.rn;
@@ -56,7 +57,7 @@ function potReviewPlayer(p){
  if(att&&apps>0){var gpg=(p.s.g+0.6*p.s.as)/apps;S+=0.25*clamp(gpg/0.5,0,1);}
  S*=0.55+0.45*lq;                  /* starring in a weaker league counts for less */
  if(S<POTB.minScore)return null;
- if(age>=26&&S<1.5)return null;    /* late bloomers only after an outstanding year */
+ if(age>=27&&S<1.0)return null;    /* from 27, only after a strong year */
 
  /* --- modifiers --- */
  var hf=gap<=3?1.3:gap>=15?0.7:1;           /* already at the ceiling? the ceiling moves */

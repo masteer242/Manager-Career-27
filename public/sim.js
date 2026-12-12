@@ -560,8 +560,9 @@ function weeklyUser(){
 }
 function annualGrowth(p,cl){
  var dev=p.dev,age=p.age,gap=p.pot-p.ovr,g;
- if(age<=21)g=gap*0.30*dev;else if(age<=24)g=gap*0.2*dev;else if(age<=27)g=gap*0.1*dev-0.1;
- else if(age<=29)g=-0.2-(age-28)*0.2;else if(age===30)g=-0.9;else if(age===31)g=-1.3;else if(age===32)g=-1.9;else g=-2.4-(age-33)*0.3;
+ /* players keep improving towards their potential until 29; decline starts at 30 */
+ if(age<=21)g=gap*0.30*dev;else if(age<=24)g=gap*0.2*dev;else if(age<=27)g=gap*0.14*dev;
+ else if(age<=29)g=gap>0?gap*0.1*dev:-0.1;else if(age===30)g=-0.9;else if(age===31)g=-1.3;else if(age===32)g=-1.9;else g=-2.4-(age-33)*0.3;
  if(p.pos==='GK'&&age>=30)g*=0.6;
  if(g>0){
   var mul=1;
@@ -579,7 +580,7 @@ function growMonth(p){
  var g=annualGrowth(p,cl)/11.5+gauss()*0.12;
  if(p.age<=22&&R()<0.012)g+=ri(1,3);
  p.ovr=clamp(p.ovr+g,25,p.age<=23?Math.max(p.pot,p.ovr):Math.max(p.pot,p.ovr)+1);
- if(p.age<=24&&p.ovr>p.pot-0.4&&R()<0.15)p.pot=Math.min(99,p.pot+R()*1.2);
+ if(p.age<=29&&p.ovr>p.pot-0.4&&R()<(p.age<=24?0.15:0.08))p.pot=Math.min(99,p.pot+R()*1.2);
  if(p.age<=23&&R()<0.04)p.pot=clamp(p.pot+gauss()*2.2,p.ovr,99);
  if(p.ovr>p.pot)p.pot=p.ovr;
 }
