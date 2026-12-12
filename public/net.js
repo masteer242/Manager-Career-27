@@ -216,7 +216,7 @@ MP.h2h=function(hc,ac,o){
    Each manager's signings/sales made before week t go in x/tr_<t>_<uid> (written every week, even when empty,
    so a friend can tell "no transfers" from "not arrived yet"). Every world applies them just before it
    plays week t (in order of week, then manager), so the computer clubs' squads stay identical everywhere. */
-MP.ST=['ovr','pot','age','fit','form','mor','chem','inj','injN','ban','yc','con','wage','val','dev','pp','loy','amb'];
+MP.ST=['ovr','pot','age','fit','form','mor','chem','inj','injN','ban','yc','con','wage','val','dev','pp','inv','loy','amb'];
 MP.sendTr=function(t){
  var tr=(G.mp.outTr||[]).slice();
  /* a player leaving my club takes his ratings, fitness and contract as they are in my world, so the computer club

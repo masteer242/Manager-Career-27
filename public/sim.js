@@ -134,6 +134,7 @@ function stepEuro(E,key,userRes){
 }
 
 /* ---------- match sim ---------- */
+var BENCH_N=9;  /* substitutes named for each match */
 var GW={ST:1.0,LW:.62,RW:.62,CAM:.55,CM:.22,CDM:.1,LB:.1,RB:.1,CB:.07,GK:0};
 function lineupFor(c,isUser,wk){
  if(G.fx&&G.fx[c.id])return G.fx[c.id];
@@ -149,11 +150,12 @@ function lineupFor(c,isUser,wk){
   var sl=FORM[L.fm];
   fixed=fixed.map(function(id,i){if(id)return id;var cand=autoXI(c,L.fm,used,L.roles)[i];if(cand)used[cand]=1;return cand;});
   var bench=(L.bench||[]).filter(function(id){var p=G.players[id];return p&&p.club===c.id&&avail(p)&&!used[id];});
-  if(bench.length<7){var ab=autoBench(c,fixed,9);ab.forEach(function(id){if(bench.length<7&&bench.indexOf(id)<0)bench.push(id);});}
+  bench=bench.slice(0,BENCH_N);
+  if(bench.length<BENCH_N){var ab=autoBench(c,fixed,BENCH_N);ab.forEach(function(id){if(bench.length<BENCH_N&&bench.indexOf(id)<0)bench.push(id);});}
   return {xi:fixed,bench:bench,fm:L.fm,ment:L.ment||'bal',roles:(L.roles||[]).slice(),tac:tacOf(L)};
  }
  var fm=c.fm||'4-3-3',x=autoXI(c,fm);
- return {xi:x,bench:autoBench(c,x,7),fm:fm,ment:'bal',tac:clubTac(c)};
+ return {xi:x,bench:autoBench(c,x,BENCH_N),fm:fm,ment:'bal',tac:clubTac(c)};
 }
 function teamR(c,lu,effsO){
  var sl=FORM[lu.fm],effs=effsO||lu.xi.map(function(id,i){return id?eff(G.players[id],sl[i],c,lu.roles&&lu.roles[i]):25;});
@@ -336,7 +338,9 @@ function playMatch0(hc,ac,o){
  var gl={h:[],a:[]};
  function goalFor(k,m){
   var s=S[k],pl=onAt(s,m);if(!pl.length)return;
-  var sc=pickWeighted(pl,function(x){var p=G.players[x.id];return (GW[x.pos]||0.05)*(roleMod(x.pos,x.role).gw||1)*Math.exp((p.ovr-72)/11)*(1+(p.form||0)*0.03);});
+  /* goalkeepers never score: the keeper's slot and any natural keeper are left out (GW.GK is 0, which ||0.05 used to turn into a small chance) */
+  var sp=pl.filter(function(x){return x.pos!=='GK'&&G.players[x.id].pos!=='GK';});if(!sp.length)sp=pl;
+  var sc=pickWeighted(sp,function(x){var p=G.players[x.id];return (x.pos in GW?GW[x.pos]:0.05)*(roleMod(x.pos,x.role).gw||1)*Math.exp((p.ovr-72)/11)*(1+(p.form||0)*0.03);});
   var as=pickWeighted(pl.filter(function(x){return x.id!==sc.id;}),function(x){var p=G.players[x.id];return (0.15+(GW[x.pos]||0.05)*(x.pos==='CAM'||x.pos==='LW'||x.pos==='RW'?1.4:0.7)+(x.pos==='CM'?0.25:0)+(x.pos==='LB'||x.pos==='RB'?0.12:0))*(roleMod(x.pos,x.role).aw||1)*Math.exp((p.ovr-72)/14);});
   var own=R()<0.03;
   var p=G.players[sc.id],a=R()<0.72&&as?G.players[as.id]:null;
@@ -391,6 +395,12 @@ function applyMatch(res,comp,o){
    p.pp=clamp((p.pp||0.5)*0.9+(isStart?0.1:mn>10?0.04:0),0,1);
    p.lastR=r;
    if(p.ban>0&&false){}
+  });
+  /* match involvement (p.inv, 0-1) drives monthly growth: starters 1, used subs 0.75, unused bench 0.45, left out 0 */
+  var used={},bn={};ids.forEach(function(id){used[id]=1;});((k==='h'?res.bh:res.ba)||[]).forEach(function(id){bn[id]=1;});
+  if(c.sq)c.sq.forEach(function(id){var p=G.players[id];if(!p||p.loan)return;
+   var v=start.indexOf(id)>=0?1:used[id]?0.75:bn[id]?0.45:0;
+   p.inv=(p.inv==null?0.5:p.inv)*0.88+v*0.12;
   });
  });
  res.ev.forEach(function(e){
@@ -577,7 +587,9 @@ function annualGrowth(p,cl){
  if(p.pos==='GK'&&age>=30)g*=0.6;
  if(g>0){
   var mul=1;
-  if(age<=22){mul*=(0.75+0.5*(p.pp||0.3));}
+  /* playing time: regular starters grow fastest, bench players a bit slower but still clearly, players left out of matchday squads slowest */
+  var inv=p.loan?0.85:(p.inv==null?0.5:p.inv);
+  mul*=age<=22?0.6+0.65*inv:0.8+0.25*inv;
   var train=1;
   if(cl&&cl.id===G.user&&G.train){train=G.train.gmul*(0.92+cl.st.coach*0.04)*(G.train.indiv&&G.train.indiv.indexOf(p.id)>=0?1.25:1);if(G.train.yth>1&&age<=21)train*=G.train.yth;if(typeof academyGrowthMul==='function')train*=academyGrowthMul(p,cl);train*=1+(cl.st.legends.length?0.03:0);}
   else if(cl){train=0.92+cl.st.coach*0.04;}

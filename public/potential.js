@@ -1,6 +1,6 @@
 /* ---------- end-of-season potential review (ages up to 29) ----------
    Young players who play a lot and play well can raise their potential (POT).
-   Young players who barely play can see it slip a little.
+   Young players who barely play (and are not regulars on the bench either) can see it slip a little.
    Called from endSeason() BEFORE stats are reset and players age.
 
    What counts (all from the season just finished):
@@ -41,7 +41,7 @@ function potReviewPlayer(p){
  var inAcademy=cl.yth&&cl.yth.indexOf(p.id)>=0;
 
  /* --- stalled development: young, out of the academy, hardly played --- */
- if(age>=19&&age<=23&&!inAcademy&&mins<POTB.dropMins&&apps<8&&!(p.inj>8)&&gap>=6){
+ if(age>=19&&age<=23&&!inAcademy&&!(p.inv>=0.4)&&mins<POTB.dropMins&&apps<8&&!(p.inj>8)&&gap>=6){
   var x=R();
   if(x<0.10)return {d:-2,why:'barely played ('+mins+' mins)'};
   if(x<0.32)return {d:-1,why:'barely played ('+mins+' mins)'};

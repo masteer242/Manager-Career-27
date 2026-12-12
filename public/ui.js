@@ -163,7 +163,8 @@ function sortBy(list,k,d){
 function th(k,l){return '<th class="s" data-a="sort" data-k="'+k+'">'+l+(UI.sort.k===k?(UI.sort.d>0?' ▲':' ▼'):'')+'</th>';}
 SCR.squad=function(){
  var c=U(),sq=squad(c);
- var h='<h2>First team squad ('+sq.length+'/36)</h2><div class="tabs">'+['ALL','GK','DEF','MID','ATT'].map(function(f){return '<button class="tab '+(UI.posf===f?'on':'')+'" data-a="posf" data-f="'+f+'">'+f+'</button>';}).join('')+'</div>';
+ var h='<h2>First team squad ('+sq.length+'/36)</h2><div class="tabs">'+['ALL','GK','DEF','MID','ATT','DEPTH'].map(function(f){return '<button class="tab '+(UI.posf===f?'on':'')+'" data-a="posf" data-f="'+f+'">'+(f==='DEPTH'?'Squad depth':f)+'</button>';}).join('')+'</div>';
+ if(UI.posf==='DEPTH')return h+depthHtml(c);
  var gr={GK:['GK'],DEF:['CB','LB','RB'],MID:['CDM','CM','CAM'],ATT:['LW','RW','ST']};
  if(UI.posf!=='ALL')sq=sq.filter(function(p){return gr[UI.posf].indexOf(p.pos)>=0;});
  sq=sortBy(sq,UI.sort.k,UI.sort.d);
@@ -172,6 +173,23 @@ SCR.squad=function(){
   return '<tr class="cl" data-a="pl" data-id="'+p.id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+' '+(p.fl.indexOf('L')>=0?'<span class="a" title="Club legend">♥</span>':'')+(p.fl.indexOf('R')>=0?'<span class="w" title="Final season">🎓</span>':'')+'</td><td>'+p.age+'</td><td>'+ob(p.ovr)+'</td><td class="mut">'+potStr(p)+potTrend(p)+'</td><td class="sm">'+roleOf(p,c)+'</td><td>'+(p.form>=3?'<span class="g">▲</span>':p.form<=-3?'<span class="b">▼</span>':'●')+' '+(p.rh&&p.rh.length?p.rh[p.rh.length-1].toFixed(1):'')+'</td><td>'+bar(p.fit)+'</td><td>'+bar(p.mor)+'</td><td>'+bar(p.chem)+'</td><td class="'+(p.con<=1?'w':'')+'">'+p.con+'y</td><td>'+fmtK(p.wage)+'</td><td>'+fmtM(p.val)+'</td><td>'+st+'</td></tr>';}).join('')+'</table></div>';
  return h;
 };
+/* squad depth: one row per position in the current XI, the starter first, then the best backups for that slot.
+   Players already starting somewhere else in the XI are left out. */
+function depthHtml(c){
+ var lu=lineupFor(c,true),xi=lu.xi,sl=FORM[lu.fm],L=G.lineup,inx={},onB={};
+ xi.forEach(function(i){if(i)inx[i]=1;});(lu.bench||[]).forEach(function(i){onB[i]=1;});
+ var sq=squad(c).filter(function(p){return !inx[p.id];});
+ var tag=function(p){return p.inj?' <span class="b sm">Inj '+p.inj+'w</span>':p.ban?' <span class="w sm">Banned</span>':p.loan?' <span class="mut sm">On loan</span>':onB[p.id]?' <span class="a sm">Bench</span>':'';};
+ var rows=sl.map(function(pos,i){
+  var role=L.roles&&L.roles[i],st=xi[i]?P(xi[i]):null;
+  var cand=sq.filter(function(p){return pen(p.pos,pos)<=12;}).sort(function(a,b){return eff(b,pos,c,role)-eff(a,pos,c,role);});
+  if(cand.length<2)cand=cand.concat(sq.filter(function(p){return cand.indexOf(p)<0&&(pos==='GK')===(p.pos==='GK');}).sort(function(a,b){return eff(b,pos,c,role)-eff(a,pos,c,role);}).slice(0,2-cand.length));
+  cand=cand.slice(0,5);
+  var cell=function(p,first){var e=Math.round(eff(p,pos,c,role));return '<div class="dpl cl'+(first?' dst':'')+'" data-a="pl" data-id="'+p.id+'">'+(first?'':'<span class="mut sm">'+pb(p.pos)+'</span> ')+'<b>'+e+'</b> '+esc(p.nm)+' <span class="mut sm">'+p.age+'</span>'+tag(p)+'</div>';};
+  return '<tr><td style="vertical-align:top">'+pb(pos)+'<div class="mut sm">'+esc(role?roleName(pos,role):'')+'</div></td><td style="vertical-align:top">'+(st?cell(st,true):'<span class="mut">empty</span>')+'</td><td>'+(cand.length?cand.map(function(p){return cell(p,false);}).join(''):'<span class="b sm">No cover</span>')+'</td></tr>';
+ }).join('');
+ return '<div class="card" style="padding:6px"><div class="sm" style="padding:4px 6px"><b>Squad depth · '+esc(lu.fm)+'</b> <span class="mut">· number = effective rating in that slot and role · players starting elsewhere are not listed</span></div><table class="depth"><tr><th>Pos</th><th>Starting</th><th>Backups (best first)</th></tr>'+rows+'</table></div>';
+}
 var YPOS={'4-3-3':[1,4,3,3],'4-2-3-1':[1,4,2,3,1],'4-4-2':[1,4,4,2],'3-5-2':[1,3,5,2],'4-1-4-1':[1,4,1,4,1],'5-3-2':[1,5,3,2],'3-4-3':[1,3,4,3],'4-3-2-1':[1,4,3,2,1],'4-3-3 (holding)':[1,4,3,3],'4-4-2 (diamond)':[1,4,1,2,1,2],'4-4-1-1':[1,4,4,1,1],'4-5-1':[1,4,5,1],'4-2-2-2':[1,4,2,2,2],'4-3-1-2':[1,4,3,1,2],'4-2-4':[1,4,2,4],'3-4-2-1':[1,3,4,2,1],'3-4-1-2':[1,3,4,1,2],'3-1-4-2':[1,3,1,4,2],'5-4-1':[1,5,4,1],'5-2-3':[1,5,2,3],'5-2-1-2':[1,5,2,1,2]};
 SCR.tactics=function(){
  var c=U(),L=G.lineup,fm=L.fm,rows=YPOS[fm],xi=lineupFor(c,true).xi;if(L.auto)L.xi=xi.slice();
@@ -195,15 +213,28 @@ SCR.tactics=function(){
   right+='<div class="sm"><b>Pick a player</b> <span class="mut">· sorted by rating as '+esc(roleName(sp,cr))+'</span></div><div class="tacpool"><table><tr><th>Pos</th><th>Name</th><th>OVR</th><th>As '+sp+'</th><th>Fit</th><th></th></tr>'+pool.map(function(p){var ok=avail(p);return '<tr class="'+(ok?'cl':'')+(xi[UI.selSlot]===p.id?' sel':'')+'" '+(ok?'data-a="assign" data-id="'+p.id+'"':'style="opacity:.45"')+'><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td><b>'+Math.round(eff(p,sp,c,cr))+'</b></td><td>'+bar(p.fit)+'</td><td class="sm">'+(xi[UI.selSlot]===p.id?'<span class="a">Here</span>':inx[p.id]?'<span class="a">Starting</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div></div>';
  }
  h+='<div class="tacgrid"><div>'+left+'</div><div>'+right+'</div></div>';
+ h+=benchHtml(c,xi);
  var T=tacOf(L);
  h+='<div class="card" style="padding:10px;margin-top:10px"><div class="row wrap"><b>Team instructions</b><span class="spacer"></span><span class="sm">Formation comfort <b>'+famOf(c,fm)+'%</b> · Instruction comfort <b>'+tacFam(c,L.tac)+'%</b></span></div>'+
   '<div class="mut sm" style="margin:4px 0 8px">Comfort grows every match you play with the same shape and instructions (faster with Tactical cohesion training) and fades slowly for ones you stop using. Similar formations share some comfort. Low comfort costs up to 3-4 points on every line; full comfort adds about 2.</div>'+
   '<div class="grid g2">'+TAC_OPTS.map(function(q){var k=q[0],cur=T[k],o=q[2].filter(function(x){return x[0]===cur;})[0];
    return '<div><div class="sm"><b>'+q[1]+'</b></div><div class="seg" style="margin:4px 0">'+q[2].map(function(x){var f=(c.tf&&c.tf[k+':'+x[0]]!=null)?c.tf[k+':'+x[0]]:tfDefault(k,x[0]);return '<button data-a="tac" data-k="'+k+'" data-v="'+x[0]+'" class="'+(cur===x[0]?'on':'')+'" title="Comfort '+Math.round(f)+'%">'+x[1]+'</button>';}).join('')+'</div><div class="mut sm">'+o[2]+'</div></div>';}).join('')+'</div></div>';
- var inx2={};xi.forEach(function(i){if(i)inx2[i]=1;});
- h+='<div class="card" style="padding:6px;margin-top:10px"><div class="sm" style="padding:4px 6px"><b>Full squad</b></div><table><tr><th>Pos</th><th>Name</th><th>OVR</th><th>Fit</th><th>Form</th><th>Chem</th><th></th></tr>'+squad(c).sort(function(a,b){return b.ovr-a.ovr;}).map(function(p){return '<tr class="cl" data-a="pl" data-id="'+p.id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td><td>'+(p.form>=3?'<span class="g">▲</span>':p.form<=-3?'<span class="b">▼</span>':'●')+'</td><td>'+bar(p.chem)+'</td><td class="sm">'+(inx2[p.id]?'<span class="a">Starting</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div>';
+ var inx2={};xi.forEach(function(i){if(i)inx2[i]=1;});var bn2={};lineupFor(c,true).bench.forEach(function(i){bn2[i]=1;});
+ h+='<div class="card" style="padding:6px;margin-top:10px"><div class="sm" style="padding:4px 6px"><b>Full squad</b></div><table><tr><th>Pos</th><th>Name</th><th>OVR</th><th>Fit</th><th>Form</th><th>Chem</th><th></th></tr>'+squad(c).sort(function(a,b){return b.ovr-a.ovr;}).map(function(p){return '<tr class="cl" data-a="pl" data-id="'+p.id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td><td>'+(p.form>=3?'<span class="g">▲</span>':p.form<=-3?'<span class="b">▼</span>':'●')+'</td><td>'+bar(p.chem)+'</td><td class="sm">'+(inx2[p.id]?'<span class="a">Starting</span>':bn2[p.id]?'<span class="mut">Bench</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div>';
  return h;
 };
+/* substitutes bench: BENCH_N players picked by the manager; empty places are filled automatically on match day */
+function benchHtml(c,xi){
+ var L=G.lineup,lu=lineupFor(c,true),bench=lu.bench,mine={},inx={},onB={};
+ (L.bench||[]).forEach(function(i){mine[i]=1;});xi.forEach(function(i){if(i)inx[i]=1;});bench.forEach(function(i){onB[i]=1;});
+ var gk=bench.some(function(i){return P(i).pos==='GK';});
+ var rows=bench.map(function(id,i){var p=P(id);return '<tr><td class="mut sm">'+(i+1)+'</td><td>'+pb(p.pos)+'</td><td class="cl" data-a="pl" data-id="'+id+'">'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td><td class="sm">'+(mine[id]?'<button class="btn sm" data-a="bout" data-id="'+id+'">Remove</button>':'<span class="mut" title="Filled automatically. Pick your own players to replace">auto</span>')+'</td></tr>';}).join('');
+ var pool=squad(c).filter(function(p){return !inx[p.id]&&!mine[p.id];}).sort(function(a,b){return POS.indexOf(a.pos)-POS.indexOf(b.pos)||b.ovr-a.ovr;});
+ var add=pool.map(function(p){var ok=avail(p);return '<tr class="'+(ok?'cl':'')+'" '+(ok?'data-a="bin" data-id="'+p.id+'"':'style="opacity:.45"')+'><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td><td class="sm">'+(p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.loan?'<span class="mut">On loan</span>':onB[p.id]?'<span class="mut">auto pick</span>':'+ Add')+'</td></tr>';}).join('');
+ return '<div class="card" style="padding:10px;margin-top:10px"><div class="row wrap"><b>Substitutes bench ('+(L.bench||[]).filter(function(i){return onB[i];}).length+'/'+BENCH_N+' picked)</b><span class="spacer"></span><button class="btn sm" data-a="bauto">Auto-pick bench</button><button class="btn sm" data-a="bclear">Clear</button></div>'+
+  '<div class="mut sm" style="margin:4px 0 8px">These '+BENCH_N+' are your options for substitutions during matches. Empty places are filled automatically with your best available players. Bench players grow a little slower than starters but still develop, much faster than players left out of the matchday squad.'+(gk?'':' <span class="w">No goalkeeper on the bench.</span>')+'</div>'+
+  '<div class="grid g2"><div><table>'+(rows||'<tr><td class="mut">Bench is empty</td></tr>')+'</table></div><div><div class="sm"><b>Add a player</b></div><div class="tacpool"><table>'+add+'</table></div></div></div></div>';
+}
 function roleHint(o){var t=[];if(o.a)t.push((o.a>0?'+':'')+'attack');if(o.m)t.push((o.m>0?'+':'')+'midfield');if(o.d)t.push((o.d>0?'+':'')+'defence');if(o.gw)t.push(o.gw>1?'more goals':'fewer goals');if(o.aw)t.push(o.aw>1?'more assists':'fewer assists');return t.length?'Effect: '+t.join(', '):'Standard role, no changes.';}
 function seg2(name,cur,opts){return '<div class="seg" style="min-width:260px">'+opts.map(function(o){return '<button data-a="seg2" data-k="'+name+'" data-v="'+o[0]+'" class="'+(cur===o[0]?'on':'')+'">'+o[1]+'</button>';}).join('')+'</div>';}
 function playerRow(p,extra){
@@ -478,8 +509,14 @@ var ACT={
   if(UI.selSlot==null){toast('Pick a slot on the pitch first');return;}
   var L=G.lineup,c=U(),xi=lineupFor(c,true).xi.slice(),pid=d.id,from=xi.indexOf(pid);
   var cur=xi[UI.selSlot];xi[UI.selSlot]=pid;if(from>=0)xi[from]=cur;
-  L.xi=xi;L.auto=false;UI.selSlot=null;render();
+  L.xi=xi;L.auto=false;UI.selSlot=null;
+  if(L.bench){var bi=L.bench.indexOf(pid);if(bi>=0)L.bench.splice(bi,1);if(cur&&from<0&&L.bench.length<BENCH_N&&avail(P(cur)))L.bench.push(cur);}
+  render();
  },
+ bin:function(d){var L=G.lineup;L.bench=L.bench||[];if(L.bench.indexOf(d.id)>=0)return;if(L.bench.length>=BENCH_N){toast('The bench is full ('+BENCH_N+'). Remove someone first');return;}L.bench.push(d.id);render();},
+ bout:function(d){var L=G.lineup,i=(L.bench||[]).indexOf(d.id);if(i>=0)L.bench.splice(i,1);render();},
+ bauto:function(){var c=U();G.lineup.bench=autoBench(c,lineupFor(c,true).xi,BENCH_N);render();},
+ bclear:function(){G.lineup.bench=[];render();},
  auto:function(){var L=G.lineup;L.auto=!L.auto;if(L.auto){L.xi=autoXI(U(),L.fm);}render();},
  seg2:function(d){G.lineup[d.k]=d.v;render();},
  tac:function(d){var L=G.lineup;L.tac=tacOf(L);L.tac[d.k]=d.v;render();},
