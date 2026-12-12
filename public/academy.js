@@ -47,7 +47,7 @@ function acadGrade(nx){
  if(!nx||!nx.list.length)return ['Weak',1];
  var top=nx.list.map(function(o){return o.pot;}).sort(function(x,y){return y-x;});
  var s=top[0]*0.6+(top[1]||top[0])*0.4;
- if(nx.gold||s>=82)return ['Golden generation',5];if(s>=76)return ['Excellent',4];if(s>=70)return ['Promising',3];if(s>=63)return ['Average',2];return ['Weak',1];
+ if(nx.gold||s>=88)return ['Golden generation',5];if(s>=80)return ['Excellent',4];if(s>=72)return ['Promising',3];if(s>=64)return ['Average',2];return ['Weak',1];
 }
 /* the head of youth's view of a prospect's potential: honest band, fuzzier with a weaker youth coach */
 function acadPotBand(c,pot){var w=Math.max(2,9-ychOf(c)*1.4);return Math.max(30,Math.round(pot-w/2))+'-'+Math.min(99,Math.round(pot+w/2));}
