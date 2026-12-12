@@ -147,7 +147,8 @@ function buildWorld(){
   var n=l.names.length,ids=[];
   l.names.forEach(function(nm,i){
    var id=l.id+':'+i,rep=l.bot+(l.top-l.bot)*Math.pow(1-(n>1?i/(n-1):0),1.15);
-   var c={id:id,nm:seen[nm]>1?nm+' ('+l.c+')':nm,raw:nm,lg:l.id,rep:Math.round(rep),sq:[],yth:[],fm:pick(['4-3-3','4-2-3-1','4-4-2','4-3-3','4-2-3-1','3-5-2','4-1-4-1']),tc:62,tr:{att:0,mid:0,def:0},cr:hueFor(nm),form:[],cl:0,clLast:0,hist:[]};
+   var c={id:id,nm:seen[nm]>1?nm+' ('+l.c+')':nm,raw:nm,lg:l.id,rep:Math.round(rep),sq:[],yth:[],fm:(function(f){return (typeof CLUB_FM!=='undefined'&&CLUB_FM[nm])||f;})(pick(['4-3-3','4-2-3-1','4-4-2','4-3-3','4-2-3-1','3-5-2','4-1-4-1'])),   /* CLUB_FM in data5.js; pick() still runs so online worlds stay in step */
+   tc:62,tr:{att:0,mid:0,def:0},cr:hueFor(nm),form:[],cl:0,clLast:0,hist:[]};
    G.clubs[id]=c;ids.push(id);
   });
   G.leagues[l.id]={id:l.id,ids:ids};

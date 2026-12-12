@@ -184,3 +184,6 @@ function seedFreeAgents(){
   var p=mkP({nm:l[0],age:age,pos:l[1],ovr:ov,pot:pot,fl:'A',club:null,lg:lg});p.regen=1;G.fa.push(p.id);
  });
 }
+
+/* ---- preferred formations (otherwise a club's shape is random) ---- */
+var CLUB_FM={'Tottenham':'4-2-3-1'};
