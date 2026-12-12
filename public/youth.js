@@ -63,6 +63,7 @@ function aiYouthIntake(cl,l,id){
 }
 
 /* ---- hidden gems in made-up squads ---- */
+/* per made-up squad: ~6.5% get a wonderkid teen, ~3.5% a late bloomer (about 65 gems worldwide at the start) */
 var GEM_KID=0.065,GEM_BLOOM=0.035;
 function genGems(c,l,base){
  var r=R();
