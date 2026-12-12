@@ -169,20 +169,23 @@ scoutTick=function(){
 })();
 
 /* ---------- screens ---------- */
-function staffRow(grp,i,who,role,desc){
+/* one tile per person: wraps onto as many rows as the screen needs, so nothing scrolls sideways */
+var STAFF_IC={att:'⚽',mid:'🎯',def:'🛡️',gk:'🧤',head:'🩺',rehab:'🩹',fit:'💪'};
+function staffTile(grp,i,who,role,desc,ic,col){
  var cost=who.ab<5?staffUpCost(grp,who.ab):0;
- return '<tr><td><b>'+esc(who.nm)+'</b><div class="mut sm">'+esc(role)+(desc?' · '+esc(desc):'')+'</div></td><td>'+stars(who.ab)+'</td><td class="r">'+
-  (who.ab<5?'<button class="btn sm" data-a="supg" data-g="'+grp+'" data-i="'+i+'">Upgrade · '+fmtM(cost)+'</button>':'<span class="mut sm">Max</span>')+'</td></tr>';
+ return '<div class="stf" style="--sc:'+col+'"><div class="row" style="gap:8px"><span class="ic">'+ic+'</span><span class="role">'+esc(role)+'</span></div>'+
+  '<div class="nm">'+esc(who.nm)+'</div><div class="d">'+(desc||'')+'</div><div class="ft">'+stars(who.ab)+
+  (who.ab<5?'<button class="btn sm" data-a="supg" data-g="'+grp+'" data-i="'+i+'">Upgrade · '+fmtM(cost)+'</button>':'<span class="tag" style="margin-left:auto">Max</span>')+'</div></div>';
 }
 SCR.staff=function(){
- var c=U();ensureStaff(c);var t=c.st.team;
- var h='<h2>Staff</h2><div class="mut sm" style="margin-bottom:10px">Your backroom team. Stars show quality. Spend transfer budget to send someone on courses and raise their stars (up to 5).</div><div class="grid g2">';
- h+='<div class="card"><h3>Coaches ('+t.coach.length+') <span class="mut sm">avg '+c.st.coach.toFixed(1)+'★</span></h3><table>'+t.coach.map(function(x,i){var sl=STAFF_SLOTS.coach[i];return staffRow('coach',i,x,sl.nm,sl.d);}).join('')+'</table><div class="mut sm" style="margin-top:6px">Each player grows faster with a better coach for his position.</div></div>';
- h+='<div class="card"><h3>Physios ('+t.physio.length+') <span class="mut sm">avg '+c.st.physio.toFixed(1)+'★</span></h3><table>'+t.physio.map(function(x,i){var sl=STAFF_SLOTS.physio[i];return staffRow('physio',i,x,sl.nm,sl.d);}).join('')+'</table><div class="mut sm" style="margin-top:6px">The team average cuts match injuries and speeds up recovery.</div></div>';
- h+='<div class="card"><h3>Assistant manager</h3><table>'+staffRow('asst',0,t.asst,'Assistant manager','Squad learns formations and instructions '+Math.round((0.85+t.asst.ab*0.06-1)*100)+'% '+(t.asst.ab>=3?'faster':'slower')+' than normal')+'</table></div>';
- var sc=c.st.scouts;
- h+='<div class="card"><h3>Scouts ('+sc.length+'/'+MAX_SCOUTS+')</h3><table>'+(sc.map(function(s,i){return staffRow('scout',i,s,'Scout',s.cty?('In '+s.cty+' · '+(s.pos==='any'?'any position':s.pos)):'⚠ No country yet');}).join('')||'<tr><td class="mut">No scouts. Hire one in Scouting.</td></tr>')+'</table><div class="row" style="margin-top:8px"><button class="btn p sm" data-a="go" data-s="scouting">Send scouts out →</button></div></div>';
- h+='</div>';
+ var c=U();ensureStaff(c);var t=c.st.team,sc=c.st.scouts;
+ var h='<h2>Staff</h2><div class="mut sm" style="margin-bottom:12px">Your backroom team. Stars show quality. Spend transfer budget to send someone on courses and raise their stars (up to 5).</div>';
+ h+='<div class="stsum"><div><span>Coaching</span><b>'+stars(c.st.coach)+'</b><span>avg '+c.st.coach.toFixed(1)+'★</span></div><div><span>Medical</span><b>'+stars(c.st.physio)+'</b><span>avg '+c.st.physio.toFixed(1)+'★</span></div><div><span>Assistant</span><b>'+stars(t.asst.ab)+'</b><span>'+t.asst.ab+'★</span></div><div><span>Transfer budget</span><b class="a">'+fmtM(c.tb)+'</b><span>pays for upgrades</span></div></div>';
+ h+='<div class="card" style="--ca:#34d399"><h3>Coaches</h3><div class="stgrid">'+t.coach.map(function(x,i){var sl=STAFF_SLOTS.coach[i];return staffTile('coach',i,x,sl.nm,esc(sl.d),STAFF_IC[sl.r],'#34d399');}).join('')+'</div><div class="mut sm" style="margin-top:8px">Each player grows faster with a better coach for his position.</div></div>';
+ h+='<div class="card" style="--ca:#f472b6"><h3>Medical team</h3><div class="stgrid">'+t.physio.map(function(x,i){var sl=STAFF_SLOTS.physio[i];return staffTile('physio',i,x,sl.nm,esc(sl.d),STAFF_IC[sl.r],'#f472b6');}).join('')+'</div><div class="mut sm" style="margin-top:8px">The team average cuts match injuries and speeds up recovery.</div></div>';
+ var sp=Math.round((0.85+t.asst.ab*0.06-1)*100);
+ h+='<div class="grid g2"><div class="card" style="--ca:#a78bfa"><h3>Assistant manager</h3>'+staffTile('asst',0,t.asst,'Assistant manager','Squad learns formations and instructions '+Math.abs(sp)+'% '+(sp>=0?'faster':'slower')+' than normal','📋','#a78bfa')+'</div>';
+ h+='<div class="card" style="--ca:#60a5fa"><h3>Scouts ('+sc.length+'/'+MAX_SCOUTS+')</h3><div class="stgrid">'+(sc.map(function(s,i){return staffTile('scout',i,s,'Scout',s.cty?('In '+esc(s.cty)+' · '+(s.pos==='any'?'any position':s.pos)):'<b class="w">⚠ No country yet</b>','🔭','#60a5fa');}).join('')||'<div class="mut">No scouts. Hire one in Scouting.</div>')+'</div><div class="row" style="margin-top:10px"><button class="btn p sm" data-a="go" data-s="scouting">Send scouts out →</button></div></div></div>';
  return h;
 };
 SCR.scouting=function(){

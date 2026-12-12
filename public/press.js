@@ -144,8 +144,16 @@ function pressAfter(userRes){
   var hot=pool.filter(function(q){return q.pid;}),gen=pool.filter(function(q){return !q.pid;});
   shuffle(hot);shuffle(gen);
   hot.concat(gen).slice(0,2).forEach(function(q){qs.push(q);});
+  pressArchive();
   G.press={id:(G.press?G.press.id:0)+1,w:G.week,y:G.year,comp:u.comp,h:res.h,a:res.a,gh:res.gh,ga:res.ga,qs:qs.map(function(q){return {q:q.q,pid:q.pid||null,a:q.a.map(function(a){return {t:a[0],fx:pressScale(a[1])};}),pick:null};}),done:false};
  });
+}
+/* past press conferences, newest first, for the Press room (answers are only a record: no effects here) */
+function pressArchive(){
+ var pr=G.press;if(!pr)return;
+ if(!G.pressLog)G.pressLog=[];
+ if(G.pressLog.length&&G.pressLog[0].id===pr.id)return;
+ G.pressLog.unshift(pr);if(G.pressLog.length>12)G.pressLog.length=12;
 }
 function pressPending(){return G&&G.press&&!G.press.done?G.press:null;}
 function pressAnswer(qi,ai){
@@ -155,39 +163,55 @@ function pressAnswer(qi,ai){
 }
 function pressSkip(){var pr=pressPending();if(!pr)return;pr.qs.forEach(function(q){if(q.pick==null)q.pick=-1;});pr.done=true;pr.skipped=1;}
 
-/* ---- UI ---- */
-function pressHTML(){
- var pr=G.press;if(!pr)return '';
- var h=C(pr.h),a=C(pr.a);
- var out='<h2>🎤 Press conference</h2><div class="mut sm" style="margin-bottom:8px">'+esc(pr.comp)+' · '+esc(h.nm)+' '+pr.gh+'-'+pr.ga+' '+esc(a.nm)+'</div>';
- var cur=-1;pr.qs.forEach(function(q,i){if(cur<0&&q.pick==null)cur=i;});
+/* ---- UI: the Press room is its own section in the menu ---- */
+function pressQs(pr,live){
+ var out='',cur=-1;pr.qs.forEach(function(q,i){if(cur<0&&q.pick==null)cur=i;});
  pr.qs.forEach(function(q,i){
-  if(cur>=0&&i>cur)return;
-  out+='<div class="card" style="margin-bottom:8px"><div><b>Q'+(i+1)+'.</b> '+esc(q.q)+'</div>';
-  if(q.pick==null)out+=q.a.map(function(a,k){return '<button class="opt" data-a="pressans" data-q="'+i+'" data-i="'+k+'">'+esc(a.t)+'</button>';}).join('');
+  if(live&&cur>=0&&i>cur)return;
+  out+='<div class="card press-q" style="--ca:#f472b6;border-top-width:1px;margin-bottom:8px"><div><b>Q'+(i+1)+'.</b> '+esc(q.q)+'</div>';
+  if(q.pick==null)out+=live?q.a.map(function(a,k){return '<button class="opt" data-a="pressans" data-q="'+i+'" data-i="'+k+'">'+esc(a.t)+'</button>';}).join(''):'<div class="sm mut" style="margin-top:6px">Not answered.</div>';
   else if(q.pick>=0)out+='<div class="sm a" style="margin-top:6px">→ "'+esc(q.a[q.pick].t)+'"</div><div class="sm" style="margin-top:3px">'+pressFxText(q.a[q.pick].fx,q.pid)+'</div>';
   else out+='<div class="sm mut" style="margin-top:6px">Your assistant fielded this one.</div>';
   out+='</div>';
  });
- if(pr.done){
-  var tot={},pm=[];pr.qs.forEach(function(q){if(q.pick<0)return;var fx=q.a[q.pick].fx;['mor','board','tc','chem'].forEach(function(k){if(fx[k])tot[k]=Math.round(((tot[k]||0)+fx[k])*10)/10;});});
-  out+='<div class="card" style="border-color:var(--acc)"><b>Overall</b><div class="sm" style="margin-top:4px">'+(pr.skipped&&!pr.qs.some(function(q){return q.pick>=0;})?'You sent your assistant. Nothing changed.':pressFxText(tot))+'</div></div><button class="btn p" data-a="pressclose">Done</button>';
- }else out+='<button class="btn sm" data-a="pressskip">Send the assistant instead</button>';
  return out;
 }
+function pressTotal(pr){
+ var tot={};pr.qs.forEach(function(q){if(q.pick==null||q.pick<0)return;var fx=q.a[q.pick].fx;['mor','board','tc','chem'].forEach(function(k){if(fx[k])tot[k]=Math.round(((tot[k]||0)+fx[k])*10)/10;});});
+ return pr.skipped&&!pr.qs.some(function(q){return q.pick>=0;})?'<span class="mut">You sent your assistant. Nothing changed.</span>':pressFxText(tot);
+}
+function pressHead(pr){var h=C(pr.h),a=C(pr.a);return esc(pr.comp)+' · '+esc(h.nm)+' '+pr.gh+'-'+pr.ga+' '+esc(a.nm)+' · '+dateOf(pr.w,pr.y);}
+function pressHTML(){
+ var pr=G.press;if(!pr)return '';
+ var out=pressQs(pr,true);
+ if(pr.done)out+='<div class="card" style="--ca:var(--acc)"><b>Overall</b><div class="sm" style="margin-top:4px">'+pressTotal(pr)+'</div></div>';
+ else out+='<button class="btn sm" data-a="pressskip">Send the assistant instead</button>';
+ return out;
+}
+SCR.press=function(){
+ var pr=pressPending(),last=G.press,h='<h2>Press room</h2>';
+ if(pr)h+='<div class="press-hero"><span class="mic">🎤</span><div style="flex:1;min-width:200px"><b style="font-size:16px">The media are waiting</b><div class="sm mut">'+pressHead(pr)+'</div></div></div>'+pressHTML();
+ else if(last&&last.done&&last.w===G.week&&last.y===G.year)h+='<div class="press-hero"><span class="mic">🎤</span><div style="flex:1;min-width:200px"><b style="font-size:16px">Press conference finished</b><div class="sm mut">'+pressHead(last)+'</div></div></div>'+pressHTML();
+ else h+='<div class="press-hero"><span class="mic">🎤</span><div style="flex:1;min-width:200px"><b style="font-size:16px">No press conference right now</b><div class="sm mut">The media want a word after every match. Your answers move squad morale, team spirit, chemistry, board trust and single players\' morale.</div></div></div>';
+ var cur=pr||(last&&last.done&&last.w===G.week&&last.y===G.year);
+ var log=(G.pressLog||[]).filter(function(p){return !(cur&&G.press&&p.id===G.press.id);});
+ if(log.length)h+='<h3 style="margin-top:16px">Earlier press conferences</h3>'+log.map(function(p){return '<details class="card" style="--ca:#a78bfa;border-top-width:1px"><summary style="cursor:pointer"><b>'+pressHead(p)+'</b><div class="sm" style="margin-top:4px">'+pressTotal(p)+'</div></summary><div style="margin-top:10px">'+pressQs(p,false)+'</div></details>';}).join('');
+ return h;
+};
 function pressCard(){
  var pr=pressPending();if(!pr)return '';
- return '<div class="card" style="border-color:var(--acc)"><div class="row"><b>🎤 The media are waiting for your post-match press conference.</b><span class="spacer"></span><button class="btn p sm" data-a="pressopen">Face the press</button></div></div>';
+ return '<div class="press-hero" style="padding:10px 14px"><span class="mic" style="font-size:24px">🎤</span><b style="flex:1;min-width:180px">The media are waiting for your post-match press conference.</b><button class="btn p sm" data-a="go" data-s="press">Go to the Press room</button></div>';
 }
-function pressOpen(){if(G&&G.press)openModal(pressHTML());}
+function pressOpen(){UI.screen='press';closeModal();render();}
 Object.assign(ACT,{
  pressopen:function(){pressOpen();},
- pressans:function(d){pressAnswer(+d.q,+d.i);pressOpen();},
- pressskip:function(){pressSkip();pressOpen();},
+ pressans:function(d){pressAnswer(+d.q,+d.i);if(pressPending()===null)pressArchive();pressOpen();},
+ pressskip:function(){pressSkip();pressArchive();pressOpen();},
  pressclose:function(){closeModal();render();}
 });
 (function(){
- var home=SCR.home,inbox=SCR.inbox;
+ var home=SCR.home;
  if(home)SCR.home=function(){return pressCard()+home.apply(this,arguments);};
- if(inbox)SCR.inbox=function(){return pressCard()+inbox.apply(this,arguments);};
+ /* Press room in the menu, after the inbox, with a badge while the media are waiting */
+ var i=-1;NAV.forEach(function(n,k){if(n[0]==='inbox')i=k;});NAV.splice(i+1,0,['press','🎤','Press']);
 })();

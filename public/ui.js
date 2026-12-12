@@ -83,7 +83,7 @@ function render(){
  var wages=sumWage(c),sp=c.wb-wages,nf=nextFixture(),cont='Continue';
  var nfNext=userFixtureThisWeek(G.week+1);
  if(G.over)cont='Sacked';else if(pd)cont='Decisions ('+pd+')';else if(nfNext.length)cont='Play match';else if(nf)cont='Continue';else cont=G.week>=46?'End season':'Continue';
- var h='<div id="app"><div id="top">'+crest(c,38)+'<div><b>'+esc(c.nm)+'</b><div class="mut sm">'+esc(LG[c.lg].n)+' · '+seasonLabel(G.year)+'</div></div>'+
+ var h='<div id="app" style="--club:'+esc(c.cr||'#2ee6a6')+'"><div id="top">'+crest(c,38)+'<div><b>'+esc(c.nm)+'</b><div class="mut sm">'+esc(LG[c.lg].n)+' · '+seasonLabel(G.year)+'</div></div>'+
  '<div class="stat hd"><b>'+(G.week===0?'Pre-season':dateOf(G.week))+'</b><span>Week '+G.week+'/46</span></div>'+
  '<div class="stat"><b class="a">'+fmtM(c.tb)+'</b><span>Transfer budget</span></div>'+
  '<div class="stat hd"><b class="'+(sp<0?'b':'')+'">'+fmtK(sp)+'/wk</b><span>Wage space</span></div>'+
@@ -92,13 +92,14 @@ function render(){
  '<div class="stat hd"><b class="'+(windowOpen()?'g':'mut')+'">'+(windowOpen()?windowName()+' window ('+windowLeft()+'w left)':'Window closed')+'</b><span>Transfers</span></div>'+
  '<div class="stat hd" data-a="go" data-s="online" style="cursor:pointer" title="Friends can join this career with this code"><b class="a" style="letter-spacing:2px">'+esc(MP.codeOf()||'-----')+'</b><span>Join code'+(MP.requests().length?' <span class="badge" style="position:static">'+MP.requests().length+'</span>':'')+'</span></div>'+
  '<div class="spacer"></div><button class="btn" data-a="simmenu" title="Simulate to the January window, your next PvP game, end of season…" style="padding:9px 12px;font-size:15px">⏩ Sim to…</button><button class="btn p" data-a="cont" style="padding:9px 18px;font-size:15px">'+cont+' ▶</button></div>';
- h+='<div id="nav">'+NAV.concat([['online','🌐',G.mp?'Online':'Friends']]).map(function(n){var b=n[0]==='inbox'?(pd||unread):n[0]==='online'?MP.requests().length:0;return '<button class="nb '+(UI.screen===n[0]?'on':'')+'" data-a="go" data-s="'+n[0]+'"><i>'+n[1]+'</i><span>'+n[2]+'</span>'+(b?'<span class="badge">'+b+'</span>':'')+'</button>';}).join('')+'</div>';
+ h+='<div id="nav">'+NAV.concat([['online','🌐',G.mp?'Online':'Friends']]).map(function(n){var b=n[0]==='inbox'?(pd||unread):n[0]==='online'?MP.requests().length:n[0]==='press'?(typeof pressPending==='function'&&pressPending()?1:0):0;return '<button class="nb '+(UI.screen===n[0]?'on':'')+'" data-a="go" data-s="'+n[0]+'"><i>'+n[1]+'</i><span>'+n[2]+'</span>'+(b?'<span class="badge">'+b+'</span>':'')+'</button>';}).join('')+'</div>';
  h+='<div id="main">'+SCR[UI.screen]()+'</div><div id="side">'+newsPanel()+'</div></div>';
  /* keep the scroll position when the same screen is redrawn (e.g. clicking options on the tactics page) */
  var mo=document.getElementById('main'),so=document.getElementById('side'),same=UI.lastScr===UI.screen,ms=same&&mo?mo.scrollTop:0,ss=so?so.scrollTop:0,ws=same?(window.scrollY||0):0,ts=same?document.querySelector('.tacpool'):null,tps=ts?ts.scrollTop:0;
  $('#root').innerHTML=h;UI.lastScr=UI.screen;
  if(same){var m2=document.getElementById('main');if(m2)m2.scrollTop=ms;if(ws&&window.scrollTo)window.scrollTo(0,ws);var t2=document.querySelector('.tacpool');if(t2&&tps)t2.scrollTop=tps;}
  var s2=document.getElementById('side');if(s2)s2.scrollTop=ss;
+ var tp=document.getElementById('top');if(tp)document.documentElement.style.setProperty('--toph',tp.offsetHeight+'px');
 }
 function newsPanel(){
  var ic={transfer:'🔁',result:'⚽',cup:'🏆',eu:'⭐',club:'🏠',season:'📅',board:'👔',rumour:'💬'};
@@ -209,7 +210,7 @@ function playerRow(p,extra){
  var ov=ovrView(p),it=p.club===G.user?null:interest(p,U(),{role:'rot'}),cl=p.club?C(p.club):null;
  return '<tr class="cl" data-a="pl" data-id="'+p.id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+' '+(p.fl.indexOf('L')>=0?'<span class="a">♥</span>':'')+(p.fl.indexOf('R')>=0?'<span class="w">🎓</span>':'')+'</td><td>'+p.age+'</td><td>'+ob(ov.v,(ov.fuzzy?'~':'')+ov.v)+'</td><td class="mut">'+potStr(p)+'</td><td>'+(cl?esc(cl.nm):'<span class="a">Free agent</span>')+'</td><td class="sm mut">'+(cl?esc(LG[cl.lg].n):'')+'</td><td>'+(p.club?fmtM(askPrice(p,U())):'Free')+'</td><td>'+fmtK(wageDemand(p,U()))+'</td><td>'+(it?(it.ok?'<span class="g" title="'+esc(it.reasons.join('; '))+'">● '+it.score+'</span>':'<span class="b" title="'+esc(it.reasons.join('; '))+'">✕ '+esc(it.reasons[0]||'')+'</span>'):'')+'</td></tr>';
 }
-function playerTable(list){return '<table><tr><th>Pos</th><th>Name</th><th>Age</th><th>OVR</th><th>POT</th><th>Club</th><th>League</th><th>Price</th><th>Wage</th><th>Interest</th></tr>'+list.map(playerRow).join('')+'</table>';}
+function playerTable(list){return '<table class="ptab"><tr><th>Pos</th><th>Name</th><th>Age</th><th>OVR</th><th>POT</th><th>Club</th><th>League</th><th>Price</th><th>Wage</th><th>Interest</th></tr>'+list.map(playerRow).join('')+'</table>';}
 function searchPlayers(){
  var f=UI.ts,q=f.q.toLowerCase(),out=[];
  var gr={GK:['GK'],RB:['RB'],CB:['CB'],LB:['LB'],CDM:['CDM'],CM:['CM'],CAM:['CAM'],RW:['RW'],LW:['LW'],ST:['ST'],DEF:['CB','LB','RB'],FB:['LB','RB'],MID:['CDM','CM','CAM'],WING:['LW','RW'],ATT:['LW','RW','ST','CAM']};
@@ -375,7 +376,8 @@ function afterWeek(){
  var pd=pendingDecisions().length;
  if(pd){toast('You have '+pd+' decision'+(pd>1?'s':'')+' to make.');UI.screen='inbox';render();}
  checkEnd();
- if(typeof pressPending==='function'&&pressPending()&&pressPending().w===G.week&&!$('#mod .modal'))pressOpen();
+ /* the Press room opens after a match, unless decisions are waiting (its menu badge reminds you then) */
+ if(typeof pressPending==='function'&&pressPending()&&pressPending().w===G.week&&!pd&&!$('#mod .modal')){UI.screen='press';render();}
 }
 function checkEnd(){
  if(G.over){overModal();return;}
