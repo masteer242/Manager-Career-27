@@ -55,9 +55,12 @@ var FORM={
 '5-2-1-2':['GK','LB','CB','CB','CB','RB','CDM','CDM','CAM','ST','ST']};
 var PEN={GK:{GK:0},
 CB:{CB:0,CDM:5,LB:7,RB:7,CM:12},LB:{LB:0,RB:4,CB:6,LW:6,CDM:9,CM:11},RB:{RB:0,LB:4,CB:6,RW:6,CDM:9,CM:11},
-CDM:{CDM:0,CM:3,CB:5,CAM:8,LB:10,RB:10},CM:{CM:0,CDM:2,CAM:3,LW:7,RW:7,LB:12,RB:12},
+CDM:{CDM:0,CM:3,CB:5,CAM:8,LB:10,RB:10},CM:{CM:0,CDM:2,CAM:3,LW:7,RW:7,LB:12,RB:12,CB:12},
 CAM:{CAM:0,CM:3,ST:5,LW:4,RW:4,CDM:7},LW:{LW:0,RW:4,ST:5,CAM:4,CM:8,LB:10},RW:{RW:0,LW:4,ST:5,CAM:4,CM:8,RB:10},ST:{ST:0,CAM:6,LW:6,RW:6,CM:12}};
 function pen(pp,sp){if(pp==='GK'||sp==='GK')return pp===sp?0:60;var r=PEN[pp];return r&&r[sp]!=null?r[sp]:30;}
+/* a player's penalty in a slot: position table, or his own secondary positions (p.alt, from ALT_POS in data5.js) */
+function posPen(p,sp){var b=pen(p.pos,sp);if(p.alt&&p.alt[sp]!=null&&p.alt[sp]<b)b=p.alt[sp];return b;}
+function altFor(nm){var t=(typeof ALT_POS!=='undefined')&&ALT_POS[nm];if(!t)return null;var o={};t.split(',').forEach(function(x){var k=x.split(':');o[k[0]]=+k[1];});return o;}
 var OFFS={ST:[1,4,-8,-1,-32,3],LW:[8,0,-3,6,-30,-8],RW:[8,0,-3,6,-30,-8],CAM:[0,2,6,5,-24,-8],CM:[-2,-4,6,2,-8,0],CDM:[-6,-12,3,-4,6,6],CB:[-6,-24,-8,-14,6,6],LB:[3,-18,-2,0,0,0],RB:[3,-18,-2,0,0,0],GK:[0,0,0,0,0,0]};
 var ATTL={GK:['DIV','HAN','KIC','REF','SPD','POS'],def:['PAC','SHO','PAS','DRI','DEF','PHY']};
 var NATS={en:['England','England','England','Wales','Scotland','Ireland','Jamaica','Nigeria'],es:['Spain'],de:['Germany','Turkey','Poland'],it:['Italy'],fr:['France','France','Algeria','Senegal','Morocco','Cameroon','Mali'],nl:['Netherlands','Belgium','Suriname'],pt:['Portugal','Brazil','Cape Verde','Angola'],br:['Brazil'],ar:['Argentina','Paraguay'],tr:['Turkey'],jp:['Japan'],kr:['South Korea'],sa:['Saudi Arabia','Egypt','Morocco'],mx:['Mexico','USA'],pl:['Poland'],cs:['Czechia','Slovakia'],sl:['Croatia','Serbia','Slovenia','Bosnia','Montenegro'],ua:['Ukraine'],gr:['Greece','Albania'],no:['Norway','Sweden','Denmark','Iceland','Finland'],at:['Austria','Switzerland'],us:['USA','Canada'],au:['Australia','New Zealand'],af:['Ghana','Nigeria','Senegal','Ivory Coast','Egypt','South Africa','Cameroon','Mali','Morocco'],co:['Colombia','Uruguay','Ecuador','Venezuela','Chile','Peru']};
@@ -78,6 +81,7 @@ function mkP(o){
   loy:fl.indexOf('L')>=0?100:(o.loy!=null?o.loy:ri(20,90)),amb:o.amb!=null?o.amb:ri(25,95),dev:clamp(1+gauss()*0.18,0.65,1.4),
   ip:fl.indexOf('I')>=0?1.7:(R()<0.1?1.4:1),chem:o.chem!=null?o.chem:ri(55,75),mor:ri(60,75),form:0,fit:100,inj:0,ban:0,yc:0,
   s:{a:0,g:0,as:0,r:0,m:0},pp:0.6,o:offs(o.pos),real:o.real?1:0};
+ var alt=altFor(o.nm);if(alt)p.alt=alt;
  p.val=calcVal(p);p.wage=calcWage(p,o.lg);
  G.players[p.id]=p;return p;
 }
@@ -161,7 +165,7 @@ function initials(nm){var w=nm.replace(/[()]/g,'').split(' ').filter(Boolean);if
 /* effective rating */
 function avail(p){return !p.inj&&!p.ban&&p.fit>=35&&!p.loan;}
 function eff(p,pos,c,role){
- var e=p.ovr-pen(p.pos,pos)+(role&&typeof roleAdj==='function'?roleAdj(p,pos,role):0);
+ var e=p.ovr-posPen(p,pos)+(role&&typeof roleAdj==='function'?roleAdj(p,pos,role):0);
  e+=(p.form||0)*0.22;
  e+=((p.chem==null?60:p.chem)-60)*0.04;
  e+=((p.mor==null?65:p.mor)-65)*0.035;
@@ -219,7 +223,7 @@ function teamRatings(effs,slots,roles){
 }
 function clubStrength(c){
  var xi=autoXI(c,c.fm||'4-3-3'),sl=FORM[c.fm||'4-3-3'];
- var effs=xi.map(function(id,i){return id?P(id).ovr-pen(P(id).pos,sl[i]):30;});
+ var effs=xi.map(function(id,i){return id?P(id).ovr-posPen(P(id),sl[i]):30;});
  var r=teamRatings(effs,sl);
  return (r.att+r.mid+r.def)/3;
 }
@@ -234,7 +238,7 @@ function demandRep(p){
 function clubRep(c){return c.rep+(c.cl?3:0)+(c.clLast?1.5:0);}
 function wageDemand(p,c){var f=1+(p.amb-50)/400;var lf=c?wageFactor(c.lg)/Math.max(0.2,wageFactor(p.club&&G.clubs[p.club]?G.clubs[p.club].lg:c.lg)):1;return Math.max(1,calcWage(p,c?c.lg:'ENG1')*f*(c&&c.lg==='SAU1'?1.15:1)*(1+Math.max(0,(p.loy-50)/600)));}
 function squadRankAt(p,c){
- var s=squad(c).filter(function(q){return q.id!==p.id&&(q.pos===p.pos||pen(q.pos,p.pos)<=4);}).sort(function(a,b){return b.ovr-a.ovr;});
+ var s=squad(c).filter(function(q){return q.id!==p.id&&(q.pos===p.pos||posPen(q,p.pos)<=4);}).sort(function(a,b){return b.ovr-a.ovr;});
  var better=s.filter(function(q){return q.ovr>=p.ovr-1;}).length;
  return better;
 }
@@ -292,7 +296,7 @@ function potView(p){
 }
 function roleOf(p,c){
  var sq=squad(c).filter(function(q){return q.id!==p.id;});
- var better=sq.filter(function(q){return (q.pos===p.pos||pen(q.pos,p.pos)<=4)&&q.ovr>p.ovr+1;}).length;
+ var better=sq.filter(function(q){return (q.pos===p.pos||posPen(q,p.pos)<=4)&&q.ovr>p.ovr+1;}).length;
  var xi=autoXI(c,c.fm||'4-3-3');var inXI=xi.indexOf(p.id)>=0;
  if(p.age<=21&&!inXI&&better>=1)return 'Prospect';
  if(better===0&&p.ovr>=avgXI(c)-1)return 'Key Player';

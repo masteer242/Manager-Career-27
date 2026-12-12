@@ -187,3 +187,36 @@ function seedFreeAgents(){
 
 /* ---- preferred formations (otherwise a club's shape is random) ---- */
 var CLUB_FM={'Tottenham':'4-2-3-1'};
+
+/* ---- secondary positions: "POS:penalty" (0 = as good as his main position, 2-3 = very comfortable, 4-5 = can do a job).
+   Without an entry a player uses the general position table (e.g. a CM at CB loses 12). ---- */
+var ALT_POS={
+ /* Tottenham */
+ 'Archie Gray':'CDM:0,CB:2,RB:2,LB:4','Micky van de Ven':'LB:3','Ben Davies':'LB:0','Pedro Porro':'RW:3','Destiny Udogie':'LW:4',
+ 'Tosin Adarabioyo':'RB:4','Marcos Senesi':'LB:3','Rodrigo Bentancur':'CDM:0','Conor Gallagher':'CDM:1','Sandro Tonali':'CDM:0',
+ 'Lucas Bergvall':'CAM:1','Mateus Fernandes':'CDM:1','James Maddison':'CM:2','Dejan Kulusevski':'RW:0,CM:3','Xavi Simons':'LW:1,ST:3',
+ 'Mohammed Kudus':'CAM:1,CM:4','Savinho':'LW:1','Wilson Odobert':'RW:1','Mathys Tel':'LW:1','Omar Marmoush':'LW:2','Richarlison':'LW:3',
+ 'Andrew Robertson':'CB:5',"Jun'ai Byfield":'RB:4','Junai Byfield':'RB:4','Luca Williams-Barnett':'CAM:1,RW:2',
+ /* Arsenal */
+ 'Ben White':'CB:1','Jurrien Timber':'CB:1,LB:2','Riccardo Calafiori':'CB:1','Myles Lewis-Skelly':'CDM:3,CM:3','Piero Hincapie':'CB:1',
+ 'Declan Rice':'CM:0,CB:5','Kai Havertz':'CAM:2','Mikel Merino':'CDM:1,ST:4','Bukayo Saka':'LW:3','Eberechi Eze':'LW:1',
+ 'Martin Odegaard':'CM:2','Martin Zubimendi':'CM:1','Max Dowman':'RW:1','Ezri Konsa':'RB:2',
+ /* Man City */
+ 'Josko Gvardiol':'LB:0','Rico Lewis':'CM:2,CDM:2','Nico O\'Reilly':'CM:3','Matheus Nunes':'CM:1','Phil Foden':'LW:1,CM:2','Abdukodir Khusanov':'RB:3',
+ 'Rayan Cherki':'RW:1','Bernardo Silva':'CM:1,RW:1',
+ /* Liverpool */
+ 'Dominik Szoboszlai':'CM:0,RB:5','Ryan Gravenberch':'CDM:0','Alexis Mac Allister':'CDM:0','Cody Gakpo':'ST:2','Jeremie Frimpong':'RW:2',
+ 'Joe Gomez':'RB:1,LB:2','Florian Wirtz':'LW:2','Conor Bradley':'RW:4',
+ /* Chelsea */
+ 'Reece James':'CDM:2,CB:4','Moises Caicedo':'CM:0,RB:4','Levi Colwill':'LB:2','Jorrel Hato':'LB:0','Cole Palmer':'RW:1','Pedro Neto':'LW:0',
+ 'Malo Gusto':'RW:5','Enzo Fernandez':'CAM:2,CDM:2',
+ /* Man United */
+ 'Diogo Dalot':'LB:2','Noussair Mazraoui':'LB:2','Lisandro Martinez':'LB:4','Kobbie Mainoo':'CDM:1,CAM:3','Amad Diallo':'RB:4',
+ 'Mason Mount':'CM:1','Matheus Cunha':'ST:2,CAM:1','Bryan Mbeumo':'ST:3',
+ /* elsewhere */
+ 'Joshua Kimmich':'RB:1,CM:0','Joao Cancelo':'LB:0,RW:4','Achraf Hakimi':'RW:4','Rodri':'CM:0,CB:4','Alessandro Bastoni':'LB:3',
+ 'Marcos Llorente':'RB:0,RW:2','Federico Valverde':'CM:0,RB:3,RW:2','Aurelien Tchouameni':'CB:3','Eduardo Camavinga':'CM:0,LB:3',
+ 'Jamal Musiala':'LW:2','Jude Bellingham':'CM:0','Pedri':'CAM:1','Raphinha':'RW:0,CAM:3','Lamine Yamal':'CAM:3','Vitinha':'CDM:0',
+ 'Joao Neves':'CDM:0','Warren Zaire-Emery':'RB:3','Ousmane Dembele':'ST:2','Kylian Mbappe':'LW:0','Rafael Leao':'ST:3','Frenkie de Jong':'CDM:0,CB:4',
+ 'Jules Kounde':'CB:0','Nuno Mendes':'LW:4','Theo Hernandez':'LW:4','Bruno Guimaraes':'CDM:0','Elliot Anderson':'CDM:1,CAM:2'
+};

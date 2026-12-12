@@ -298,7 +298,7 @@ function userScenarios(userRes){
    if(!hid)res.ev.forEach(function(e){if(e.c===G.user&&e.t==='G'&&e.as&&xi.indexOf(e.as)<0)hid=e.as;});
    var hp=hid&&P(hid);
    if(hp&&hp.club===G.user&&xi.indexOf(hid)<0&&hp.age<=24&&R()<0.9){
-    var rep=squad(c).filter(function(q){return q.id!==hp.id&&(q.pos===hp.pos||pen(q.pos,hp.pos)<=4)&&xi.indexOf(q.id)>=0;}).sort(function(a,b){return a.ovr-b.ovr;})[0];
+    var rep=squad(c).filter(function(q){return q.id!==hp.id&&(q.pos===hp.pos||posPen(q,hp.pos)<=4)&&xi.indexOf(q.id)>=0;}).sort(function(a,b){return a.ovr-b.ovr;})[0];
     decide('subhero',hp.nm+' changed the game from the bench',hp.nm+' ('+hp.age+', '+hp.pos+', '+ovr(hp)+' OVR) came off the bench and '+(res.ev.some(function(e){return e.t==='G'&&e.p===hid&&e.c===G.user;})?'scored':'set up a goal')+' in your '+(gf>gag?'win':'draw')+'. Fans are calling for him to start'+(rep?'. That would mean dropping '+rep.nm+' ('+ovr(rep)+').':'.'),
      [{t:'Start him next game',d:'Big morale boost for him; '+(rep?rep.nm+' will be unhappy.':'')},{t:'Keep him on the bench',d:'Stay with the settled XI. He may sulk.'},{t:'Praise him but rotate',d:'Small boost and he gets minutes later.'}],{pid:hid,rep:rep?rep.id:null});made++;
    }
@@ -320,7 +320,7 @@ function userScenarios(userRes){
    if(p.injNew&&p.inj>0){
     p.injNew=0;
     if(p.inj<2&&R()<0.7)return;
-    var cands=squad(c).filter(function(q){return q.id!==p.id&&avail(q)&&(q.pos===p.pos||pen(q.pos,p.pos)<=7);}).sort(function(a,b){return (b.ovr-pen(b.pos,p.pos))-(a.ovr-pen(a.pos,p.pos));}).slice(0,2);
+    var cands=squad(c).filter(function(q){return q.id!==p.id&&avail(q)&&(q.pos===p.pos||posPen(q,p.pos)<=7);}).sort(function(a,b){return (b.ovr-posPen(b,p.pos))-(a.ovr-posPen(a,p.pos));}).slice(0,2);
     var opts=cands.map(function(q){return {t:'Replace with '+q.nm+' ('+q.pos+', '+ovr(q)+')',d:q.pos!==p.pos?'Out of position penalty applies.':'Like-for-like swap.'};});
     opts.push({t:'Rush '+p.nm+' back',d:'Cut recovery by ~40%, but 30% risk of a setback.'});
     opts.push({t:'Let him recover fully',d:'Safe. Auto-pick a replacement.'});
