@@ -224,6 +224,7 @@ function playMatch0(hc,ac,o){
   var luOf=function(k,xi,bn,fm0,l0){var sl=HT.A.S&&HT.A.S[k]&&HT.A.S[k].lu||{};return {xi:xi,bench:bn,fm:HT.A.fm2?HT.A.fm2[k]:fm0,ment:sl.ment||l0.ment,roles:sl.roles||l0.roles,tac:sl.tac||l0.tac};};
   hl=luOf('h',HT.A.xh,HT.A.bh,HT.A.fh,hl);al=luOf('a',HT.A.xa,HT.A.ba,HT.A.fa,al);
  }
+ if(!HT&&typeof wsMatchPrep==='function')wsMatchPrep(hc,ac,hl,al);   /* worldset.js: computer clubs set up to frustrate strong human teams */
  var neutral=o.neutral;
  var ev=HT?HT.A.ev.filter(function(e){return e.m<=M;}):[],rat={},mins={},state={};
  function side(c,lu,cl){
@@ -279,6 +280,7 @@ function playMatch0(hc,ac,o){
  var S=HT?{h:htSide('h',hc,hl),a:htSide('a',ac,al)}:{h:side(hc,hl),a:side(ac,al)};
  var hr=HT?teamR(hc,S.h.lu,ht11(S.h)):teamR(hc,hl),ar=HT?teamR(ac,S.a.lu,ht11(S.a)):teamR(ac,al);
  if(HT&&HT.us&&HT.sh){var ur=hu?hr:au?ar:null,sh=HT.sh;if(ur){ur.att+=sh.att||0;ur.mid+=sh.mid||0;ur.def+=sh.def||0;ur.card=(ur.card||1)*(sh.card||1);}}
+ if(typeof wsMatchLift==='function')wsMatchLift(hc,ac,hr,ar);   /* worldset.js: opponents raise their game against people */
  var htac=hr.tac,atac=ar.tac;tacMatchup(hr,htac,atac);tacMatchup(ar,atac,htac);
  var pace=(hr.pace||1)*(ar.pace||1);
  var lh=1.16*Math.exp((hr.att-ar.def)/31+(hr.mid-ar.mid)/90)*(neutral?1:1.1);

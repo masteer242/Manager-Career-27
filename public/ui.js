@@ -1,6 +1,6 @@
 'use strict';
 /* ================= UI ================= */
-var UI={screen:'home',tab:{},sort:{k:'ovr',d:-1},posf:'ALL',newsf:'all',selSlot:null,setup:{lg:'ENG2',club:4,q:'',set:{real:'balanced',board:'normal',sack:'normal',openPot:false}},ts:{q:'',pos:'ALL',minO:'',maxAge:'',lg:'ALL',maxFee:'',sort:'ovr'},mq:[],retOpts:null,lgView:null,anim:null};
+var UI={screen:'home',tab:{},sort:{k:'ovr',d:-1},posf:'ALL',newsf:'all',selSlot:null,setup:{lg:'ENG2',club:4,q:'',set:{real:'balanced',board:'normal',sack:'normal',openPot:false,regens:false,gems:false,talent:'normal',growth:'medium',diff:'hard'}},ts:{q:'',pos:'ALL',minO:'',maxAge:'',lg:'ALL',maxFee:'',sort:'ovr'},mq:[],retOpts:null,lgView:null,anim:null};
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function oc(v){return v>=90?'o9':v>=80?'o8':v>=70?'o7':v>=60?'o6':v>=50?'o5':'o4';}
@@ -64,7 +64,7 @@ function startScreen(){
  var settings='<div class="card"><h3>'+(mode==='online'?'Career settings (host\'s settings are used)':'Career settings')+'</h3><div style="margin-bottom:12px"><div class="mut sm" style="margin-bottom:4px">TRANSFER REALISM</div>'+seg('real',ds.real,[['arcade','Arcade'],['balanced','Balanced'],['real','Realistic']])+'<div class="mut sm" style="margin-top:4px">'+({arcade:'Fair prices, few rivals, players easy to sign.',balanced:'Moderate prices and rival bids. Stars need ambition fit.',real:'Inflated fees, hijacked deals, stars demand top clubs and CL football.'}[ds.real])+'</div></div>'+
  '<div style="margin-bottom:12px"><div class="mut sm" style="margin-bottom:4px">BOARD OBJECTIVES</div>'+seg('board',ds.board,[['lenient','Lenient'],['normal','Standard'],['demanding','Demanding']])+'<div class="mut sm" style="margin-top:4px">'+({lenient:'Targets set below what your squad can achieve. Confidence drops slowly.',normal:'Targets match your squad strength and club size.',demanding:'Aim higher than your squad suggests. Confidence swings are bigger.'}[ds.board])+'</div></div>'+
  '<div style="margin-bottom:12px"><div class="mut sm" style="margin-bottom:4px">SACKING</div>'+seg('sack',ds.sack,[['off','Off'],['normal','Normal'],['harsh','Harsh']])+'<div class="mut sm" style="margin-top:4px">'+({off:'You cannot be sacked.',normal:'Sacked only after sustained failure.',harsh:'Sacked mid-season or at season end if the board loses faith.'}[ds.sack])+'</div></div>'+
- '<label class="row sm"><input type="checkbox" data-c="openpot" '+(ds.openPot?'checked':'')+'> Show exact potential for every player (disables scouting uncertainty)</label>';
+ '<label class="row sm"><input type="checkbox" data-c="openpot" '+(ds.openPot?'checked':'')+'> Show exact potential for every player (disables scouting uncertainty)</label>'+(typeof wsSetupHtml==='function'?wsSetupHtml(ds):'');
  if(mode!=='online')settings+='<hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><div class="row">'+crest({cr:selCr,nm:sel},44)+'<div><b style="font-size:16px">'+esc(sel)+'</b><div class="mut sm">'+esc(lgName)+' · '+diff+'</div></div></div>'+
  '<div class="row" style="margin-top:14px"><button class="btn p" data-a="start" style="flex:1;padding:12px;font-size:15px">Start career</button><button class="btn" data-a="loadgame">Load save</button></div><div class="mut sm" style="margin-top:8px" id="gen"></div>';
  else settings+='<div class="row" style="margin-top:14px"><button class="btn" data-a="loadgame">Load save</button></div>';
@@ -327,7 +327,7 @@ SCR.comps=function(){
 };
 SCR.board=function(){
  var c=U(),B=G.board,h='<h2>Board &amp; expectations</h2><div class="grid g2"><div class="card"><h3>This season</h3><div class="kv"><span>League</span><b>'+esc(B.lgTxt)+'</b>'+(B.cupTxt?'<span>Cup</span><b>'+esc(B.cupTxt)+'</b>':'')+(B.euTxt?'<span>Europe</span><b>'+esc(B.euTxt)+'</b>':'')+'<span>Current position</span><b>'+rankOf(c.id)+'</b><span>Confidence</span><b>'+Math.round(B.conf)+'% '+bar(B.conf)+'</b></div><div class="mut sm" style="margin-top:10px">Objectives are based on your squad strength compared with the rest of the league and your club\'s standing. Success nudges expectations up gradually, never into demanding every trophy.</div></div>';
- h+='<div class="card"><h3>Settings</h3><div class="kv"><span>Transfer realism</span><b>'+G.set.real+'</b><span>Board objectives</span><b>'+G.set.board+'</b><span>Sacking</span><b>'+G.set.sack+'</b></div></div></div>';
+ h+='<div class="card"><h3>Settings</h3><div class="kv"><span>Transfer realism</span><b>'+G.set.real+'</b><span>Board objectives</span><b>'+G.set.board+'</b><span>Sacking</span><b>'+G.set.sack+'</b>'+(typeof wsSummaryHtml==='function'?wsSummaryHtml():'')+'</div></div></div>';
  h+='<div class="card"><h3>History</h3><table><tr><th>Season</th><th>League</th><th>Finish</th><th>Board</th></tr>'+(c.hist.slice().reverse().map(function(r){return '<tr><td>'+seasonLabel(r.y)+'</td><td>'+esc(LG[r.lg].n)+'</td><td>'+r.fin+'</td><td>'+r.conf+'%</td></tr>';}).join('')||'<tr><td colspan="4" class="mut">First season in charge.</td></tr>')+'</table></div>';
  return h;
 };

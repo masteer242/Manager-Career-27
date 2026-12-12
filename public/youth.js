@@ -57,7 +57,7 @@ function aiYouthIntake(cl,l,id){
  for(var k=0;k<nn;k++){
   var o2=genProspect(36+cl.rep*0.4+t*2.5,cl.rep,l.pool,l.id,16,17,t*1.8);
   o2.ovr=clamp(o2.ovr-6,22,60);o2.pot=Math.max(o2.pot,o2.ovr+5);
-  if(k===sk){o2.pot=Math.max(o2.pot,wkPot());if(cl.rep<60)o2.gem=1;}
+  if(k===sk){o2.pot=Math.max(o2.pot,wkPot());if(cl.rep<60&&(typeof wsGems!=='function'||wsGems()))o2.gem=1;}
   o2.club=id;var p2=mkP(o2);if(o2.gem){p2.gem=1;p2.val=calcVal(p2);p2.wage=calcWage(p2,l.id);}cl.sq.push(p2.id);
  }
 }

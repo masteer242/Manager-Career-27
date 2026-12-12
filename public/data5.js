@@ -190,7 +190,7 @@ function seedFreeAgents(){
   o.age=ri(18,34);var a=o.age;o.pot=Math.max(o.ovr,Math.round(o.ovr+(a<=21?4+R()*10:a<=25?1+R()*5:a<=29?R()*3:0)));
   o.club=null;o.lg=lg;G.fa.push(mkP(o).id);
  }
- LEGEND_REGENS.forEach(function(l){
+ if(G.set&&G.set.regens)LEGEND_REGENS.forEach(function(l){   /* only when chosen in the world settings (worldset.js) */
   var age=ri(16,18),ov=Math.round(60+R()*9+(age-16)*2),pot=Math.round(86+R()*8);
   var p=mkP({nm:l[0],age:age,pos:l[1],ovr:ov,pot:pot,fl:'A',club:null,lg:lg});p.regen=1;G.fa.push(p.id);
  });
