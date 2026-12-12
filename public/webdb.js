@@ -17,7 +17,9 @@
   };
   R.fire=function(){R.subs.slice().forEach(function(s){s.emit();});};
   R.kick=function(){clearTimeout(R.kt);R.kt=setTimeout(R.poll,60);};
-  R.start=function(){if(R.timer)return;R.poll();R.timer=setInterval(function(){if(!R.subs.length){clearInterval(R.timer);R.timer=null;return;}if(document.hidden&&Math.random()<0.7)return;R.poll();},1800);};
+  R.start=function(){if(R.timer)return;R.poll();R.timer=setInterval(function(){if(!R.subs.length){clearInterval(R.timer);R.timer=null;return;}if(document.hidden&&Math.random()<0.7)return;
+   /* a solo career only listens for friends asking to join: check about every 6 seconds instead of every 2 */
+   if(typeof MP!=='undefined'&&MP.quiet&&MP.quiet()&&(R.q=(R.q||0)+1)%3)return;R.poll();},1800);};
   return R;
  }
  function mkdoc(p){

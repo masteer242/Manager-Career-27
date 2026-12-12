@@ -21,7 +21,7 @@ function seg(name,cur,opts){return '<div class="seg">'+opts.map(function(o){retu
 function startScreen(){
  initDefs();var S=UI.setup;S.mode=S.mode||'pick';S.cu=S.cu||{name:'',hue:210,lg:'ENG4',slot:23,fund:'std'};
  var mode=S.mode,ds=S.set;
- var tabs='<div class="tabs" style="margin-bottom:14px">'+[['pick','Choose a club'],['create','Create a club'],['online','Play online with friends']].map(function(t){return '<button class="tab '+(mode===t[0]?'on':'')+'" data-a="smode" data-m="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>';
+ var tabs='<div class="tabs" style="margin-bottom:14px">'+[['pick','Choose a club'],['create','Create a club'],['online','Join a friend’s career']].map(function(t){return '<button class="tab '+(mode===t[0]?'on':'')+'" data-a="smode" data-m="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>';
  var left='',startBtn='';
  function pickPanel(){
   var l=LG[S.lg],q=S.q.toLowerCase(),leagues=LEAGUES.slice().sort(function(a,b){return b.r-a.r;});
@@ -41,6 +41,8 @@ function startScreen(){
   '<div class="mut sm" style="margin-top:10px">FOUNDING FUNDS</div>'+seg('fund',cu.fund,[['low','Shoestring'],['std','Standard'],['rich','Rich backer']]).replace(/data-a="set"/g,'data-a="cset"').replace('data-k="fund"','data-k="fund"');
  }
  function onlinePanel(){
+  /* join codes: every career can be joined; old-style rooms (already in a lobby) keep the panel below */
+  if(!MP.code||(MP.room&&MP.room.career)||MP.jst)return MP.joinPanel();
   if(!MP.code){
    return '<div class="sm mut" style="margin-bottom:10px">Play a shared world with friends. Everyone manages their own club; you choose how often you catch up (every week, every 4 weeks, or only when your clubs play each other).</div>'+
    '<div class="mut sm">YOUR NAME</div><input id="mpname" value="'+esc(UI.mpName||'')+'" placeholder="Manager name" style="width:100%;margin:4px 0 12px">'+
@@ -67,9 +69,10 @@ function startScreen(){
  '<div class="row" style="margin-top:14px"><button class="btn p" data-a="start" style="flex:1;padding:12px;font-size:15px">Start career</button><button class="btn" data-a="loadgame">Load save</button></div><div class="mut sm" style="margin-top:8px" id="gen"></div>';
  else settings+='<div class="row" style="margin-top:14px"><button class="btn" data-a="loadgame">Load save</button></div>';
  settings+='</div>';
+ if(mode==='online'&&(!MP.code||MP.jst))settings='<div class="card"><h3>How joining works</h3><div class="sm">1. Your friend opens their career and reads you the join code from the top bar.<br>2. Type it here, pick any club that has no manager and ask to join.<br>3. They press Accept between weeks. You get an exact copy of their world, however many seasons in, and from then on you play it together.</div><div class="mut sm" style="margin-top:8px">The career keeps the host\'s settings. Your friend\'s game needs to be open when you join.</div><div class="row" style="margin-top:14px"><button class="btn" data-a="loadgame">Load save</button></div></div>';
  var tot=LEAGUES.reduce(function(a,x){return a+x.cl.split(',').length;},0);
  $('#root').innerHTML='<div class="start"><div class="logo">CAREER <span>MODE</span> 27</div><div class="mut" style="margin-bottom:14px">Manager career simulator · '+LEAGUES.length+' leagues · '+tot+' clubs · 2026-27 squads &amp; rising talents</div>'+tabs+
- '<div class="grid g2"><div class="card"><h3>'+(mode==='pick'?'1 · Choose your club':mode==='create'?'1 · Build your club':'1 · Online room')+'</h3>'+left+'</div>'+settings+'</div></div>';
+ '<div class="grid g2"><div class="card"><h3>'+(mode==='pick'?'1 · Choose your club':mode==='create'?'1 · Build your club':(MP.code&&!MP.jst?'1 · Online room':'1 · Join with a code'))+'</h3>'+left+'</div>'+settings+'</div></div>';
 }
 
 /* ---------- shell ---------- */
@@ -87,8 +90,9 @@ function render(){
  '<div class="stat hd" style="width:96px"><b>'+Math.round(B.conf)+'%</b><span>Board</span>'+bar(B.conf)+'</div>'+
  '<div class="stat hd" style="width:96px"><b>'+Math.round(c.tc)+'</b><span>Team spirit</span>'+bar(c.tc)+'</div>'+
  '<div class="stat hd"><b class="'+(windowOpen()?'g':'mut')+'">'+(windowOpen()?windowName()+' window ('+windowLeft()+'w left)':'Window closed')+'</b><span>Transfers</span></div>'+
+ '<div class="stat hd" data-a="go" data-s="online" style="cursor:pointer" title="Friends can join this career with this code"><b class="a" style="letter-spacing:2px">'+esc(MP.codeOf()||'-----')+'</b><span>Join code'+(MP.requests().length?' <span class="badge" style="position:static">'+MP.requests().length+'</span>':'')+'</span></div>'+
  '<div class="spacer"></div><button class="btn" data-a="simmenu" title="Simulate to the January window, your next PvP game, end of season…" style="padding:9px 12px;font-size:15px">⏩ Sim to…</button><button class="btn p" data-a="cont" style="padding:9px 18px;font-size:15px">'+cont+' ▶</button></div>';
- h+='<div id="nav">'+NAV.concat(G.mp?[['online','🌐','Online']]:[]).map(function(n){var b=n[0]==='inbox'?(pd||unread):0;return '<button class="nb '+(UI.screen===n[0]?'on':'')+'" data-a="go" data-s="'+n[0]+'"><i>'+n[1]+'</i><span>'+n[2]+'</span>'+(b?'<span class="badge">'+b+'</span>':'')+'</button>';}).join('')+'</div>';
+ h+='<div id="nav">'+NAV.concat([['online','🌐',G.mp?'Online':'Friends']]).map(function(n){var b=n[0]==='inbox'?(pd||unread):n[0]==='online'?MP.requests().length:0;return '<button class="nb '+(UI.screen===n[0]?'on':'')+'" data-a="go" data-s="'+n[0]+'"><i>'+n[1]+'</i><span>'+n[2]+'</span>'+(b?'<span class="badge">'+b+'</span>':'')+'</button>';}).join('')+'</div>';
  h+='<div id="main">'+SCR[UI.screen]()+'</div><div id="side">'+newsPanel()+'</div></div>';
  $('#root').innerHTML=h;
 }
@@ -423,7 +427,7 @@ function saveGame(){
 }
 function loadGame(){
  return idb().then(function(db){return new Promise(function(res,rej){var r=db.transaction('s').objectStore('s').get('slot1');r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}).then(function(s){
-  if(!s){toast('No save found');return;}initDefs();G=JSON.parse(s);G.fx=null;_pidCache=null;MP.on=false;if(G.mp)MP.resume();if(typeof migrateTenure==='function')migrateTenure();UI.screen='home';UI.retOpts=null;closeModal();render();toast('Save loaded');
+  if(!s){toast('No save found');return;}initDefs();if(MP.code)MP.leave();G=JSON.parse(s);G.fx=null;_pidCache=null;MP.on=false;if(!G.code)G.code=G.mp?G.mp.code:MP.makeCode();if(G.mp)MP.resume();else MP.listen();if(typeof migrateTenure==='function')migrateTenure();UI.screen='home';UI.retOpts=null;closeModal();render();toast('Save loaded');
  }).catch(function(e){toast('Load failed: '+e);});
 }
 
@@ -453,11 +457,11 @@ var ACT={
   setTimeout(function(){
    if(S.mode==='create'){var cu=S.cu;newGame(Object.assign({},S.set),cu.lg+':'+cu.slot,[{lg:cu.lg,slot:+cu.slot,name:(cu.name||'').trim()||'My Club FC',hue:cu.hue,fund:cu.fund}]);}
    else newGame(Object.assign({},S.set),S.lg+':'+S.club);
-   UI.screen='home';UI.retOpts=null;render();
+   UI.screen='home';UI.retOpts=null;render();MP.listen();
   },40);
  },
  loadgame:function(){loadGame();},save:function(){saveGame();},
- newgame:function(){if(twice('new','Press again to confirm: unsaved progress will be lost.')){if(MP.on)MP.leave();G=null;closeModal();render();}},
+ newgame:function(){if(twice('new','Press again to confirm: unsaved progress will be lost.')){if(MP.on||MP.code)MP.leave();G=null;closeModal();render();}},
  sort:function(d){if(UI.sort.k===d.k)UI.sort.d*=-1;else{UI.sort.k=d.k;UI.sort.d=d.k==='nm'||d.k==='age'||d.k==='con'?1:-1;}render();},
  posf:function(d){UI.posf=d.f;render();},
  pl:function(d,e){if(e&&e.preventDefault)e.preventDefault();plModal(d.id);},
@@ -511,6 +515,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('[data-a]')
 document.addEventListener('change',function(e){
  var t=e.target,c=t.dataset.c;if(!c)return;
  if(c==='slg'){UI.setup.lg=t.value;UI.setup.club=0;UI.setup.q='';startScreen();}
+ else if(c==='jlg'){UI.setup.jlg=t.value;UI.setup.jclub=null;startScreen();}
  else if(c==='clg'){var cu0=UI.setup.cu;cu0.lg=t.value;cu0.slot=LG[t.value].cl.split(',').length-1;startScreen();}
  else if(c==='cslot'){UI.setup.cu.slot=+t.value;startScreen();}
  else if(c==='cname'){UI.setup.cu.name=t.value;}

@@ -3,6 +3,8 @@
 // - POST /api/db is the tiny room database for online play. Each room code gets its own Durable Object
 //   (SQLite storage), so every room is strongly consistent and writes to one room happen one at a time.
 // Same API as the old Netlify function (netlify/functions/db.mjs): { op: "get"|"set"|"update"|"poll", code, rel, data, tok, minT }
+// Documents under w/ hold a career's world snapshot (several large chunks, uploaded when a friend joins a save).
+// They are only ever read with "get", never sent with "poll", so polls stay small.
 import { DurableObject } from "cloudflare:workers";
 
 const CODE = /^[A-Z0-9]{5}$/;
@@ -40,8 +42,8 @@ export class Room extends DurableObject {
       if (b.tok === ver) return { same: true, tok: ver };
       const rows =
         typeof b.minT === "number"
-          ? this.sql.exec("SELECT k, v FROM docs WHERE wk IS NULL OR wk >= ?", b.minT).toArray()
-          : this.sql.exec("SELECT k, v FROM docs").toArray();
+          ? this.sql.exec("SELECT k, v FROM docs WHERE k NOT LIKE 'w/%' AND (wk IS NULL OR wk >= ?)", b.minT).toArray()
+          : this.sql.exec("SELECT k, v FROM docs WHERE k NOT LIKE 'w/%'").toArray();
       const docs = {};
       for (const r of rows) docs[r.k] = JSON.parse(r.v);
       return { tok: ver, docs };

@@ -43,7 +43,7 @@ export default async (req) => {
       const out = {};
       await Promise.all(
         blobs
-          .filter((x) => !x.key.endsWith("/_ver"))
+          .filter((x) => !x.key.endsWith("/_ver") && !x.key.startsWith(b.code + "/w/"))
           .filter((x) => {
             if (typeof b.minT !== "number") return true;
             const t = keyWeek(x.key.slice(6));

@@ -74,16 +74,17 @@ MP.subscribe=function(){
  MP.subs.push(MP.col('x').onSnapshot(function(q){var r={};q.docs.forEach(function(d){r[d.id]=d.data();});MP.xdocs=r;MP.checkSoon();},er));
 };
 MP.unsub=function(){MP.subs.forEach(function(f){try{f();}catch(e){}});MP.subs=[];};
-MP.leave=function(){clearInterval(MP.hb);MP.unsub();MP.on=false;MP.lobby=false;MP.code=null;MP.room=null;MP.members={};MP.wait=null;if(G)G.mp=null;};
+MP.leave=function(){clearInterval(MP.hb);MP.unsub();MP.on=false;MP.lobby=false;MP.listening=false;MP.jst=null;MP.code=null;MP.room=null;MP.members={};MP.wait=null;if(G)G.mp=null;};
 MP.refresh=function(){if(typeof UI==='undefined')return;if(!G){if(MP.lobby)startScreen();}else if(UI.screen==='online'&&!document.getElementById('mod').innerHTML)render();};
 MP.onRoom=function(){
+ if(MP.room&&MP.room.career&&MP.onCareerRoom){MP.onCareerRoom();return;}   /* join-code rooms: see joincode.js */
  if(MP.room&&MP.room.started&&!G&&MP.lobby&&!MP.busy){MP.startFromRoom();return;}
  MP.refresh();
 };
 /* one poll fires the room, members, results and x subscriptions one after another: check the barrier only once all
    of them have updated, or a friend's new "played week t" can be seen before the result doc that came with it */
 MP.checkSoon=function(){clearTimeout(MP.ckT);MP.ckT=setTimeout(MP.check,0);};
-MP.onMembers=function(){MP.checkSoon();MP.refresh();};
+MP.onMembers=function(){MP.checkSoon();if(MP.onRequests)MP.onRequests();MP.refresh();};
 MP.isHost=function(){return !!(MP.room&&MP.room.host===MP.uid);};
 MP.pickClub=function(club,custom){return MP.putMe({club:club,custom:custom||null});};
 MP.setSync=function(v){if(!MP.isHost())return;MP.upd(MP.ref(),{sync:v});if(G&&G.mp)G.mp.sync=v;};
@@ -232,7 +233,7 @@ MP.applyTrList=function(list){
 };
 MP.applyTr=function(t){
  if(!G||!G.mp)return;
- var docs=Object.keys(MP.xdocs).map(function(k){return MP.xdocs[k];}).filter(function(d){return d&&d.tr&&d.uid&&d.uid!==MP.uid&&d.t<=t&&!G.mp.applied['tr_'+d.t+'_'+d.uid];});
+ var docs=Object.keys(MP.xdocs).map(function(k){return MP.xdocs[k];}).filter(function(d){return d&&d.tr&&d.uid&&d.uid!==MP.uid&&d.t<=t&&d.t>(G.mp.joinT||0)&&!G.mp.applied['tr_'+d.t+'_'+d.uid];});
  docs.sort(function(a,b){return a.t-b.t||(a.uid<b.uid?-1:a.uid>b.uid?1:0);});
  var touched={};
  docs.forEach(function(d){G.mp.applied['tr_'+d.t+'_'+d.uid]=1;MP.applyTrList(d.tr);(d.tr||[]).forEach(function(x){touched[x.from]=1;touched[x.to]=1;});});
@@ -361,6 +362,7 @@ MP.reconcile=function(){
  if(!G||!G.mp)return;
  Object.keys(MP.results).forEach(function(id){
   var d=MP.results[id];if(!d||d.uid===MP.uid||G.mp.applied[id])return;
+  if(G.mp.joinT&&d.t<=G.mp.joinT)return;   /* joined a running career: everything up to the join is already in the copied world */
   G.mp.applied[id]=1;
   MP.applyTrList(d.tr);   /* rooms started before transfers moved to x/tr_ docs */
   (d.list||[]).forEach(function(it){
@@ -407,9 +409,7 @@ Object.assign(ACT,{
  mpsync:function(d){MP.setSync(d.v);if(G)render();else startScreen();},
  mpstart:function(){MP.startRoom();},
  mpleave:function(){MP.leave();UI.setup.mode='online';startScreen();},
- mpleave2:function(){if(twice('mpl','Press again to leave the room (your career continues offline).')){MP.leave();UI.screen='home';render();}},
+ mpleave2:function(){if(twice('mpl','Press again to leave the room (your career continues offline).')){MP.leave();G.code=MP.makeCode();MP.listen();UI.screen='home';render();}},
  mpcreate:function(){var n=$('#mpname').value.trim()||'Manager';UI.mpName=n;toast('Creating room…');MP.create(n,UI.setup.sync||'week',Object.assign({},UI.setup.set)).then(function(ok){if(ok){MP.lobby=true;startScreen();}else{toast(MP.err||'Could not create room');startScreen();}});},
  mpjoin:function(){var n=$('#mpname').value.trim()||'Manager',c=$('#mpcode').value;UI.mpName=n;toast('Joining…');MP.join(c,n).then(function(ok){if(ok){MP.lobby=true;startScreen();}else{toast(MP.err||'Could not join');startScreen();}});}
 });
-
-render();

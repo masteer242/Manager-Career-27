@@ -11,12 +11,15 @@ Deploy command: `npx wrangler deploy`. The Worker name in the Cloudflare dashboa
 
 Run it locally: `npm install` then `npm run dev`, and open http://localhost:8787.
 
-## Online play
-Share the site link. One person picks Online -> Create room, others enter the 5-letter code.
-No accounts. Rooms are not password protected: anyone with the code can join before it starts.
-Rooms nobody has written to for 60 days are deleted automatically.
+## Online play (join codes)
+Every career has a 5-letter join code, shown in the top bar. A friend opens the site, picks
+"Join a friend's career", types the code, chooses a club with no manager and asks to join. The host presses
+Accept between weeks: the host's whole world is uploaded (gzip, in chunks under `w/` in the room) and the
+friend starts from an identical copy, however many seasons in. From then on the normal online sync keeps both
+worlds the same. The host's game must be open when someone joins. Anyone with the code can ask, but only the
+host can accept. Rooms nobody has written to for 60 days are deleted automatically.
 
 ## Files
 data.js / data2.js  leagues, clubs, players (data2.js = summer 2026 updates)  |  core.js helpers
 sim.js match + season engine  |  manage.js transfers, finance, new game  |  ui.js screens
-net.js online rooms  |  webdb.js talks to /api/db
+net.js online rooms  |  joincode.js join codes for every career  |  webdb.js talks to /api/db
