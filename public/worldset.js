@@ -100,16 +100,16 @@ function regenWage(p,c){
 })();
 
 /* ---- match difficulty ----
-   A human-managed club (yours, or a friend's online) is a scalp: opponents raise their game against it.
-   - a weaker side gets a lift that grows with the gap, so a strong team like Spurs has to earn wins
-     (also between friends, so picking the best club is not a walkover);
-   - computer clubs also get a flat lift against people and, when clearly weaker, set up to frustrate:
-     a defensive mentality, low block and deep line.
+   Matches involving a human-managed club (yours, or a friend's online):
+   - the better side is a clearer favourite: once the gap is more than a few points it gets an edge on top
+     of the normal model, so a strong team usually beats a weak one (on every level, Classic included);
+   - Competitive/Hard: computer clubs raise their game a little against people, and in games between two
+     people the weaker side gets a small lift, so close games stay close.
    Ratings themselves are untouched. Deterministic, so every world plays a match the same way. */
 var WS_DIFF={
- classic:{lift:0,cap:0,ai:0,adapt:99},
- tough:  {lift:0.22,cap:2.5,ai:1.2,adapt:7},
- hard:   {lift:0.3,cap:3.5,ai:2,adapt:5}
+ classic:{ai:0,  h2h:0,  edge:0.8,adapt:99},
+ tough:  {ai:1,  h2h:1,  edge:0.8,adapt:99},
+ hard:   {ai:2,  h2h:1.5,edge:0.75,adapt:99}
 };
 function wsDiff(){return WS_DIFF[wsGet('diff')]||WS_DIFF.hard;}
 function wsHuman(id){
@@ -117,25 +117,23 @@ function wsHuman(id){
  return id===G.user;
 }
 function wsStr(r){return (r.att+r.mid+r.def)/3;}
-/* before ratings are worked out: a clearly weaker computer club facing a person sets up to counter */
+/* before ratings are worked out: a much weaker computer club can set up to counter (off on every level for now) */
 function wsMatchPrep(hc,ac,hl,al){
  var D=wsDiff();if(D.adapt>=99)return;
  var hh=wsHuman(hc.id),ah=wsHuman(ac.id);if(hh===ah)return;
  var hr=teamR(hc,hl),ar=teamR(ac,al);
  var aiLu=hh?al:hl,gap=hh?wsStr(hr)-wsStr(ar):wsStr(ar)-wsStr(hr);
  if(gap<D.adapt)return;
- var t=Object.assign({},aiLu.tac||{});t.press='low';if(gap>=D.adapt+4){t.pass='direct';t.tempo='fast';}
- aiLu.tac=t;if(gap>=D.adapt+4)aiLu.ment='def';
+ var t=Object.assign({},aiLu.tac||{});t.press='low';aiLu.tac=t;
 }
-/* after ratings: the lifts */
+/* after ratings */
 function wsMatchLift(hc,ac,hr,ar){
- var D=wsDiff();if(!D.lift&&!D.ai)return;
- var hh=wsHuman(hc.id),ah=wsHuman(ac.id);if(!hh&&!ah)return;
- function add(r,x){r.att+=x;r.mid+=x;r.def+=x*0.4;}   /* mostly going for it: keeps games open */
- var gap=wsStr(hr)-wsStr(ar);
- var weak=gap>0?ar:hr,strongHuman=gap>0?hh:ah;
- if(strongHuman)add(weak,clamp((Math.abs(gap)-2)*D.lift,0,D.cap));
- if(hh!==ah)add(hh?ar:hr,D.ai);
+ var D=wsDiff(),hh=wsHuman(hc.id),ah=wsHuman(ac.id);if(!hh&&!ah)return;
+ function add(r,x){r.att+=x;r.mid+=x;r.def+=x*0.4;}
+ var gap=wsStr(hr)-wsStr(ar),g=Math.abs(gap),strong=gap>0?hr:ar,weak=gap>0?ar:hr;
+ if(g>3)add(strong,Math.min(7,(g-3)*D.edge));           /* the better side is a clear favourite */
+ if(hh&&ah){if(D.h2h)add(weak,clamp((g-3)*0.15,0,D.h2h));}  /* two people: keep it competitive */
+ else if(D.ai)add(hh?ar:hr,D.ai);                         /* computer clubs raise their game a little */
 }
 
 /* ---- setup screen ---- */
@@ -149,9 +147,9 @@ var WS_UI=[
   medium:'Standard development.',
   low:'Slow development: potential rises less and stalls more.'}],
  ['diff','MATCH DIFFICULTY',[['classic','Classic'],['tough','Competitive'],['hard','Hard']],{
-  classic:'Matches decided by ratings and tactics alone.',
-  tough:'Opponents raise their game against you. Weaker sides make strong teams work for it.',
-  hard:'Every game is a test. Computer clubs fight hard and set up to frustrate you; even with the best squad you will drop points.'}]
+  classic:'Matches decided by ratings and tactics. The better team is a clear favourite.',
+  tough:'Computer clubs raise their game a little against you. Games against friends stay a bit closer.',
+  hard:'Computer clubs raise their game against you, so big games are tight and even weaker sides need beating. The better team still usually wins.'}]
 ];
 function wsSetupHtml(ds){
  var h='<div class="mut sm" style="margin:14px 0 8px;font-weight:600">WORLD</div>';
