@@ -70,7 +70,7 @@ function simTargetBtns(cls){
  }).join('');
 }
 ACT.simmenu=function(){
- openModal('<h2>Simulate to…</h2><div class="mut sm" style="margin-bottom:10px">Every week before the target is simulated with your current lineup, and you stop just before it so you can set up. Your assistant handles routine inbox decisions; a big decision, or the end of the season, stops the run early.'+(MP.on&&G.mp?' Online, you still wait for friends at sync points along the way.':'')+'</div><div class="simgrid">'+simTargetBtns()+'</div>'+simAutoToggle()+'<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-a="go" data-s="calendar">Open the full calendar</button></div>');
+ openModal('<h2>Simulate to…</h2><div class="mut sm" style="margin-bottom:10px">Every week before the target is simulated with your current lineup, and you stop just before it so you can set up. Your assistant answers inbox decisions, so nothing stops the run except the end of the season (just before it rolls over). Your results show as it goes.'+(MP.on&&G.mp?' Online, friends are asked to simulate with you, since each shared week waits for everyone.':'')+'</div><div class="simgrid">'+simTargetBtns()+'</div>'+simAutoToggle()+'<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-a="go" data-s="calendar">Open the full calendar</button></div>');
 };
 
 SCR.calendar=function(){
@@ -103,40 +103,20 @@ SCR.calendar=function(){
  return h+'<div class="card" style="padding:6px"><table><tr><th>Wk</th><th>Your matches</th><th></th></tr>'+rows+'</table></div>';
 };
 
-/* While simulating, the assistant answers routine inbox decisions with the safe option, so a run is not stopped every few weeks.
-   Anything not in this table (e.g. the board wanting to sell a key player) still stops the run. */
-var SIM_AUTO={clash:0,night:1,unhappy:1,rumour:0,wonder:2,fit:0,captain:1,media:1,charity:1,subhero:2,formdrop:2,slump:1,injury:-1};
+/* While simulating, the assistant answers inbox decisions with the safe option, so a run is never stopped by the inbox.
+   The board wanting to sell a key player is refused (nobody leaves without you saying so); any kind not in this
+   table gets its last option, which is always the "do nothing" one. */
+var SIM_AUTO={clash:0,night:1,unhappy:1,rumour:0,wonder:2,fit:0,captain:1,media:1,charity:1,subhero:2,formdrop:2,slump:1,injury:-1,boardoffer:1};
 function simAutoDecide(){
  if(G.simAuto===false)return;
  pendingDecisions().forEach(function(m){
-  if(!(m.kind in SIM_AUTO)||!m.opts||!m.opts.length)return;
-  var i=SIM_AUTO[m.kind];if(i<0||i>=m.opts.length)i=m.opts.length-1;
+  if(!m.opts||!m.opts.length)return;
+  var i=m.kind in SIM_AUTO?SIM_AUTO[m.kind]:-1;if(i<0||i>=m.opts.length)i=m.opts.length-1;
   resolve(m.id,i);m.auto=1;
   addNews('club','Assistant: '+m.title+' → '+m.opts[i].t);
  });
 }
-function simAutoToggle(){return '<label class="row sm" style="gap:6px;margin-top:8px;cursor:pointer"><input type="checkbox" data-a="simauto" '+(G.simAuto===false?'':'checked')+'> Let your assistant answer routine inbox decisions while simulating (big ones, like the board selling a key player, still stop the run)</label>';}
+function simAutoToggle(){return '<label class="row sm" style="gap:6px;margin-top:8px;cursor:pointer"><input type="checkbox" data-a="simauto" '+(G.simAuto===false?'':'checked')+'> Let your assistant answer inbox decisions while simulating, so the run never stops for them (it says no to the board selling your players)</label>';}
 ACT.simauto=function(d,e){G.simAuto=!!(e&&e.target&&e.target.checked);};
-function simUntil(w){
- if(advancing)return;
- if(G.over){overModal();return;}
- simAutoDecide();
- if(pendingDecisions().length){toast('Answer your pending decisions first.');UI.screen='inbox';render();return;}
- if(MP.wait){MP.showWait();return;}
- if(G.week+1>=w){toast('That is already your next week.');return;}
- advancing=true;var n=0;
- (function loop(){
-  stepGated(function(){
-   try{stepWeek();}catch(e){console.error(e);toast('Error: '+e.message);advancing=false;render();return;}
-   n++;
-   if(G.over||G.seasonSummary&&!G.seasonSummary.shown){advancing=false;render();checkEnd();return;}
-   simAutoDecide();
-   if(pendingDecisions().length){advancing=false;toast('Stopped after '+n+' week'+(n>1?'s':'')+': a decision needs you.');UI.screen='inbox';render();return;}
-   /* a run never rolls the season over by itself: it stops after the final week so the tables and stats can be read first */
-   if(G.week===46&&w>46){advancing=false;UI.screen='league';render();toast('Season finished: check the tables and stats, then press End season');return;}
-   if(G.week+1>=w||G.week===0){advancing=false;UI.screen='calendar';render();toast('Simulated '+n+' week'+(n>1?'s':''));return;}
-   setTimeout(loop,0);
-  });
- })();
-}
+/* simUntil (the run itself, results ticker, online invites) lives in simrun.js */
 ACT.simto=function(d){if(typeof closeModal==='function')closeModal();simUntil(+d.w);};

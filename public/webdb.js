@@ -17,9 +17,13 @@
   };
   R.fire=function(){R.subs.slice().forEach(function(s){s.emit();});};
   R.kick=function(){clearTimeout(R.kt);R.kt=setTimeout(R.poll,60);};
-  R.start=function(){if(R.timer)return;R.poll();R.timer=setInterval(function(){if(!R.subs.length){clearInterval(R.timer);R.timer=null;return;}if(document.hidden&&Math.random()<0.7)return;
+  /* ticks every 0.3s; polls every tick for the first 45s of a week that waits for friends (a shared simulation then takes
+     about a second a week instead of several), otherwise every 6th tick (about every 2 seconds) as before */
+  R.start=function(){if(R.timer)return;R.poll();R.n=0;R.timer=setInterval(function(){if(!R.subs.length){clearInterval(R.timer);R.timer=null;return;}
+   var fast=typeof MP!=='undefined'&&MP.wait&&Date.now()-(MP.wait.since||0)<45000;if(!fast&&(++R.n)%6)return;
+   if(document.hidden&&!fast&&Math.random()<0.7)return;
    /* a solo career only listens for friends asking to join: check about every 6 seconds instead of every 2 */
-   if(typeof MP!=='undefined'&&MP.quiet&&MP.quiet()&&(R.q=(R.q||0)+1)%3)return;R.poll();},1800);};
+   if(typeof MP!=='undefined'&&MP.quiet&&MP.quiet()&&(R.q=(R.q||0)+1)%3)return;R.poll();},300);};
   return R;
  }
  function mkdoc(p){

@@ -22,4 +22,4 @@ host can accept. Rooms nobody has written to for 60 days are deleted automatical
 ## Files
 data.js / data2.js  leagues, clubs, players (data2.js = summer 2026 updates)  |  core.js helpers
 sim.js match + season engine  |  manage.js transfers, finance, new game  |  ui.js screens
-net.js online rooms  |  joincode.js join codes for every career  |  webdb.js talks to /api/db
+net.js online rooms  |  joincode.js join codes for every career  |  simrun.js Simulate to… (results ticker, friends simulate together)  |  webdb.js talks to /api/db
