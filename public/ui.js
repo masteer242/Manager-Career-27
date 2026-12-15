@@ -356,7 +356,7 @@ function plModal(id){
  }else{
   if(typeof loanOwnCard==='function')h+=loanOwnCard(p);
   h+='<div class="card"><h3>Manage</h3><div class="row wrap">'+(c.yth.indexOf(id)>=0?'<button class="btn p" data-a="promote" data-id="'+id+'">Promote to first team</button>':'')+
-  '<label class="f">New wage<input id="rn-wage" type="number" value="'+Math.round(Math.max(p.wage,wageDemand(p,c)))+'" style="width:90px"></label><label class="f">Years<select id="rn-yrs">'+[1,2,3,4,5].map(function(y){return '<option '+(y===3?'selected':'')+'>'+y+'</option>';}).join('')+'</select></label><button class="btn" data-a="renew" data-id="'+id+'">Offer new contract</button>'+(p.fl.indexOf('L')<0&&p.fl.indexOf('R')<0?'<button class="btn" data-a="list" data-id="'+id+'">'+(p.listed?'Remove from list':'List for sale')+'</button>':'')+(p.age<=20&&c.yth.indexOf(id)<0?'<button class="btn" data-a="toacad" data-id="'+id+'">Send to academy</button>':'')+'<button class="btn d" data-a="release" data-id="'+id+'">Release</button></div><div id="of-res" class="sm" style="margin-top:8px"></div></div>';
+  '<label class="f">New wage<input id="rn-wage" type="number" value="'+Math.round(p.regen?wageDemand(p,c):Math.max(p.wage,wageDemand(p,c)))+'" style="width:90px"></label><label class="f">Years<select id="rn-yrs">'+[1,2,3,4,5].map(function(y){return '<option '+(y===3?'selected':'')+'>'+y+'</option>';}).join('')+'</select></label><button class="btn" data-a="renew" data-id="'+id+'">Offer new contract</button>'+(p.fl.indexOf('L')<0&&p.fl.indexOf('R')<0?'<button class="btn" data-a="list" data-id="'+id+'">'+(p.listed?'Remove from list':'List for sale')+'</button>':'')+(p.age<=20&&c.yth.indexOf(id)<0?'<button class="btn" data-a="toacad" data-id="'+id+'">Send to academy</button>':'')+'<button class="btn d" data-a="release" data-id="'+id+'">Release</button></div><div id="of-res" class="sm" style="margin-top:8px"></div></div>';
  }
  h+='<div class="row wrap"><button class="btn" data-a="short" data-id="'+id+'">'+(G.shortlist.indexOf(id)>=0?'★ Shortlisted':'☆ Shortlist')+'</button>'+(!own?'<button class="btn" data-a="scoutmore" data-id="'+id+'">Scout further (£50k) · '+(G.know[id]||0)+' report(s)</button>':'')+'</div>';
  openModal(h);
@@ -467,7 +467,7 @@ function saveGame(){
 }
 function loadGame(){
  return idb().then(function(db){return new Promise(function(res,rej){var r=db.transaction('s').objectStore('s').get('slot1');r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}).then(function(s){
-  if(!s){toast('No save found');return;}initDefs();if(MP.code)MP.leave();G=JSON.parse(s);G.fx=null;_pidCache=null;MP.on=false;if(!G.code)G.code=G.mp?G.mp.code:MP.makeCode();if(G.mp)MP.resume();else MP.listen();if(typeof migrateTenure==='function')migrateTenure();UI.screen='home';UI.retOpts=null;closeModal();render();toast('Save loaded');
+  if(!s){toast('No save found');return;}initDefs();if(MP.code)MP.leave();G=JSON.parse(s);G.fx=null;_pidCache=null;MP.on=false;if(!G.code)G.code=G.mp?G.mp.code:MP.makeCode();if(G.mp)MP.resume();else MP.listen();if(typeof migrateTenure==='function')migrateTenure();if(typeof migrateLegends==='function')migrateLegends();UI.screen='home';UI.retOpts=null;closeModal();render();toast('Save loaded');
  }).catch(function(e){toast('Load failed: '+e);});
 }
 

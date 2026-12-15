@@ -157,7 +157,7 @@ function wsSetupHtml(ds){
   var v=ds[q[0]]!=null?ds[q[0]]:WS_DEF[q[0]];
   h+='<div style="margin-bottom:12px"><div class="mut sm" style="margin-bottom:4px">'+q[1]+'</div>'+seg(q[0],v,q[2])+'<div class="mut sm" style="margin-top:4px">'+q[3][v]+'</div></div>';
  });
- h+='<label class="row sm"><input type="checkbox" data-c="wschk" data-k="regens" '+(ds.regens?'checked':'')+'> Legend regen free agents (30 young players named after retired greats, cheap and happy to join any club)</label>';
+ h+='<label class="row sm"><input type="checkbox" data-c="wschk" data-k="regens" '+(ds.regens?'checked':'')+'> Legend regen free agents (young players named after every EA FC Icon and Hero, about 200: wages never above £75k a week, happy to join and stay at any club)</label>';
  h+='<label class="row sm" style="margin-top:6px"><input type="checkbox" data-c="wschk" data-k="gems" '+(ds.gems?'checked':'')+'> Hidden gems (high-potential players at smaller clubs, priced low until found)</label>';
  return h;
 }

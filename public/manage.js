@@ -27,7 +27,7 @@ function moveTo(p,to,fee,wage,years,notify){
  if(from){removeFrom(from,p);from.tb+=fee*0.88;}
  else{var i=G.fa.indexOf(p.id);if(i>=0)G.fa.splice(i,1);}
  to.tb-=fee;to.sq.push(p.id);p.club=to.id;if(p.gem)delete p.gem;   /* a transfer puts a hidden gem on the map */
- p.wage=wage;p.con=years;p.loan=null;p.un=0;p.listed=0;
+ p.wage=p.regen?Math.min(wage,LEGEND_WAGE_CAP):wage;p.con=years;p.loan=null;p.un=0;p.listed=0;   /* legend regens: legends.js */
  p.chem=clamp(34+(p.nat&&LG[to.lg]&&p.nat===LG[to.lg].c?9:0)+ri(0,8),20,70);p.mor=78;p.pp=0.4;p.s={a:0,g:0,as:0,r:0,m:0};p.rh=[];p.form=0;
  p.val=calcVal(p);
  var wasUser=from&&from.id===G.user,toUser=to.id===G.user;
@@ -134,7 +134,7 @@ function recallLoan(pid){var p=P(pid);p.loan=null;}
 function renew(pid,wage,years){
  var p=P(pid),c=U();
  var it=interest(p,c,{wage:wage,role:'key'});
- var want=wageDemand(p,c)*(1+(65-p.mor)/260);
+ var want=wageDemand(p,c)*(1+(65-p.mor)/260);if(p.regen)want=Math.min(want,LEGEND_WAGE_CAP);
  if(wage<want*0.93)return {ok:false,msg:p.nm+' wants about '+fmtK(want)+'/wk.'};
  if(!it.ok&&it.hard)return {ok:false,msg:p.nm+': '+it.reasons.join('; ')};
  if(sumWage(c)-p.wage+wage>c.wb)return {ok:false,msg:'Wage budget exceeded.'};
@@ -608,7 +608,7 @@ function endSeason(){
    }else if(MP.on&&MP.isFriendClub(p.club)){
     p.con=1;   /* a friend's player: their own world decides, and any release reaches us as a shared transfer */
    }else{
-    if(R()<(p.ovr>=cl.rep*0.5+10?0.82:0.65)&&p.age<35){p.con=ri(2,4);p.wage=calcWage(p,cl.lg)*(1+(p.amb-50)/500);}
+    if(R()<(p.ovr>=cl.rep*0.5+10?0.82:0.65)&&p.age<35){p.con=ri(2,4);p.wage=calcWage(p,cl.lg)*(1+(p.amb-50)/500);if(p.regen)p.wage=Math.min(p.wage,LEGEND_WAGE_CAP);}
     else{releaseP(p);}
    }
   }
