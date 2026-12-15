@@ -191,7 +191,7 @@ function seedFreeAgents(){
   o.club=null;o.lg=lg;G.fa.push(mkP(o).id);
  }
  if(G.set&&G.set.regens){   /* only when chosen in the world settings (worldset.js); list + mkLegendRegen in legends.js */
-  LEGEND_REGENS.forEach(function(l){mkLegendRegen(l,lg);});G.legV=2;
+  LEGEND_REGENS.forEach(function(l){mkLegendRegen(l,lg);});G.legV=3;
  }
 }
 

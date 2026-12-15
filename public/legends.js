@@ -2,7 +2,7 @@
 /* ================= LEGEND REGENS: every EA FC Icon and Hero =================
    With "Legend regens" on in the world settings, young free agents named after the Icons and Heroes of
    EA SPORTS FC 27 and earlier FIFA / FC games appear at the start of a career (data5.js seedFreeAgents).
-   Icons get the highest ceilings (86-94), Heroes a little lower (82-90).
+   Every legend starts at 70-75 OVR with a fixed potential (LEGEND_POT): Icons 88-94, Heroes 84-87.
    Legend regens never ask for more than LEGEND_WAGE_CAP a week, and they never turn a club down for being
    too small: they only care about wages and playing time. So a club that climbs the leagues can keep them.
    Old single-player saves with legend regens on get any legends they are missing when loaded. */
@@ -60,9 +60,26 @@ var LEGEND_MORE=[
  LEGEND_MORE.forEach(function(l){if(!have[key(l[0])]){have[key(l[0])]=1;LEGEND_REGENS.push(l);}});
 })();
 
-/* one legend regen as a young free agent. Same three random draws as before, so seeded online worlds match. */
+/* fixed potential per legend, so every world has the same ceilings. Icons not listed: 88. Heroes not listed: 85. */
+var LEGEND_POT={
+ 94:"Pele|Diego Maradona|Ronaldo Nazario|Zinedine Zidane|Johan Cruyff",
+ 93:"Thierry Henry|Ronaldinho|Paolo Maldini|Franz Beckenbauer|Eusebio|Gerd Muller|Marco van Basten|Lev Yashin|Garrincha",
+ 92:"Xavi Hernandez|Andres Iniesta|Kaka|Andrea Pirlo|Zico|George Best|Bobby Charlton|Ruud Gullit|Lothar Matthaus|Franco Baresi|Roberto Baggio|Romario|Gianluigi Buffon|Cafu|Roberto Carlos|Rivaldo|Zlatan Ibrahimovic|Karl-Heinz Rummenigge",
+ 91:"Luis Figo|Steven Gerrard|Frank Lampard|Dennis Bergkamp|Paul Scholes|Patrick Vieira|Iker Casillas|Fabio Cannavaro|Alessandro Nesta|Carles Puyol|Peter Schmeichel|Oliver Kahn|Wayne Rooney|Didier Drogba|Andriy Shevchenko|Raul|Francesco Totti|Alessandro Del Piero|Michael Laudrup|Hristo Stoichkov|Eric Cantona|Kenny Dalglish|Philipp Lahm|Mia Hamm|Jairzinho|Sergio Aguero|Ryan Giggs|Bobby Moore|Pavel Nedved|Edwin van der Sar|Clarence Seedorf|Frank Rijkaard|Lilian Thuram",
+ 90:"Arjen Robben|Gareth Bale|Samuel Eto'o|Ruud van Nistelrooy|Alan Shearer|Gabriel Batistuta|George Weah|Rio Ferdinand|John Terry|Nemanja Vidic|Claude Makelele|Xabi Alonso|Roy Keane|Michael Ballack|Bastian Schweinsteiger|Yaya Toure|Javier Zanetti|Ashley Cole|Fernando Hierro|Marcel Desailly|Juan Roman Riquelme|Miroslav Klose|Fernando Torres|David Beckham|Franck Ribery|Edgar Davids|Raphael Varane|Lucio|Michael Owen|Carlos Alberto|Ronald Koeman|Petr Cech|Birgit Prinz|Abby Wambach",
+ 89:"Glenn Hoddle|Ledley King|Gennaro Gattuso|Michael Essien|Robert Pires|Ian Wright|Gary Lineker|David Villa|Filippo Inzaghi|Hernan Crespo|Hugo Sanchez|Christian Vieri|Jurgen Klinsmann|Sol Campbell|Laurent Blanc|Pepe|Gianluca Zambrotta|Paul Gascoigne|Kelly Smith|Carli Lloyd|Homare Sawa|Megan Rapinoe|Sun Wen|Christine Sinclair|Formiga",
+ 87:"Eden Hazard|Henrik Larsson|Gianfranco Zola|Vincent Kompany|Javier Mascherano|Rui Costa|Carlos Tevez|Davor Suker|Patrick Kluivert|Wesley Sneijder|Diego Forlan|Jaap Stam",
+ 86:"Dimitar Berbatov|Jay-Jay Okocha|Jamie Carragher|Ole Gunnar Solskjaer|Juan Sebastian Veron|Daniele De Rossi|Rudi Voller|Jurgen Kohler|Ricardo Carvalho|Bixente Lizarazu|Park Ji-sung|Robbie Keane|Pablo Aimar|Jari Litmanen|Enzo Francescoli|Diego Milito|Fernando Morientes|Tomas Rosicky|Marek Hamsik|Claudio Marchisio|Rafael Marquez|Ricardo Quaresma",
+ 84:"Peter Crouch|Jerzy Dudek|Sidney Govou|Euzebiusz Smolarek|Mohammed Noor|Saeed Al-Owairan|DaMarcus Beasley|Luis Hernandez|Tomas Brolin|Ludovic Giuly"
+};
+var LEGEND_START=70;   /* no legend regen is ever below 70 OVR at the start */
+function legendPot(l){
+ for(var k in LEGEND_POT)if(LEGEND_POT[k].split('|').indexOf(l[0])>=0)return +k;
+ return l[2]==='H'?85:88;
+}
+/* one legend regen as a young free agent. Same three random draws as before, so the rest of a seeded world is generated as it was. */
 function mkLegendRegen(l,lg){
- var age=ri(16,18),ov=Math.round(60+R()*9+(age-16)*2),pot=l[2]==='H'?Math.round(82+R()*8):Math.round(86+R()*8);
+ var age=ri(16,18),ov=Math.round(LEGEND_START+R()*3+(age-16));R();var pot=legendPot(l);   /* 70-75 */
  var p=mkP({nm:l[0],age:age,pos:l[1],ovr:ov,pot:pot,fl:'A',club:null,lg:lg});p.regen=1;G.fa.push(p.id);return p;
 }
 
@@ -90,13 +107,13 @@ var LEGEND_IGNORE=/ambitions|Champions League|top-division|step down|loyal to hi
 
 /* ---- old single-player saves: add the legends that world does not have yet ---- */
 function migrateLegends(){
- if(!G||G.legV>=2)return;
- if(!(G.set&&G.set.regens)||G.mp){G.legV=2;return;}   /* online worlds must stay identical, so they are left alone */
+ if(!G||G.legV>=3)return;
+ if(!(G.set&&G.set.regens)||G.mp){G.legV=3;return;}   /* online worlds must stay identical, so they are left alone */
  var key=function(n){return String(n).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]/g,'');};
  var have={};Object.keys(G.players).forEach(function(id){var p=G.players[id];if(p&&p.regen)have[key(p.nm)]=1;});
- Object.keys(G.players).forEach(function(id){var p=G.players[id];if(p&&p.regen&&p.wage>LEGEND_WAGE_CAP)p.wage=LEGEND_WAGE_CAP;});   /* the cap applies to deals already signed */
+ Object.keys(G.players).forEach(function(id){var p=G.players[id];if(p&&p.regen&&p.wage>LEGEND_WAGE_CAP)p.wage=LEGEND_WAGE_CAP;if(p&&p.regen&&p.ovr<LEGEND_START){p.ovr=LEGEND_START;p.pot=Math.max(p.pot,LEGEND_START);p.val=calcVal(p);}});   /* the cap applies to deals already signed */
  var added=0;
  LEGEND_REGENS.forEach(function(l){if(have[key(l[0])])return;mkLegendRegen(l,'ENG2');added++;});
- G.legV=2;
+ G.legV=3;
  if(added&&typeof addNews==='function')addNews('club',added+' new legend regens are available as free agents');
 }
