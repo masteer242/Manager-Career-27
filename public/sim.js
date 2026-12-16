@@ -35,20 +35,29 @@ function setupSeason(){
  G.mon=0;
 }
 function setupEurope(){
- var ucl=[],uel=[];
+ /* Places are earned by league finish. When there are more qualifiers than places, the cut is made by
+    league strength (LG.r) and then finishing position, never by club reputation, so a promoted
+    small club that wins its league always gets in. Reputation is only used to seed the pots. */
+ var ucl=[],uel=[],seen={},extra=[];
+ var key=function(lid,pos){return {lid:lid,r:LG[lid].r||0,pos:pos};};
+ var byPrio=function(a,b){return b.r-a.r||a.pos-b.pos||(a.lid<b.lid?-1:a.lid>b.lid?1:0);};
  EURL.forEach(function(lid){
-  var l=LG[lid];if(!l)return;
+  var l=LG[lid];if(!l||!G.leagues[lid])return;
   var ids=G.leagues[lid].ids.slice();
   var rk=G.lastRank&&G.lastRank[lid]?G.lastRank[lid]:ids.slice().sort(function(a,b){return G.clubs[b].rep-G.clubs[a].rep;});
-  var u=l.ucl||1;
-  rk.slice(0,u).forEach(function(id){ucl.push(id);});
-  rk.slice(u,u+(u>=3?2:1)).forEach(function(id){uel.push(id);});
+  var u=l.ucl||1,e=u>=3?2:1;
+  rk.forEach(function(id,i){var k=key(lid,i);k.id=id;if(i<u)ucl.push(k);else if(i<u+e)uel.push(k);else if(i<u+e+2)extra.push(k);});
  });
- ucl.sort(function(a,b){return G.clubs[b].rep-G.clubs[a].rep;});
- var left=ucl.slice(32);ucl=ucl.slice(0,32);uel=left.concat(uel);
- uel.sort(function(a,b){return G.clubs[b].rep-G.clubs[a].rep;});
- var pad=function(arr){var p=1;while(p*2<=arr.length)p*=2;return arr.slice(0,Math.max(8,p));};
- uel=pad(uel);
+ ucl.sort(byPrio);uel.sort(byPrio);extra.sort(byPrio);
+ var left=ucl.slice(32);ucl=ucl.slice(0,32);
+ /* Champions League drop-outs go straight into the Europa League, ahead of its own qualifiers */
+ uel=left.concat(uel);
+ var size=uel.length>16?32:uel.length>8?16:8;
+ uel=uel.slice(0,size);
+ for(var x=0;uel.length<size&&x<extra.length;x++)uel.push(extra[x]);
+ var ids=function(arr){return arr.map(function(k){seen[k.id]=1;return k.id;});};
+ var seed=function(a,b){return G.clubs[b].rep-G.clubs[a].rep||(a<b?-1:a>b?1:0);};
+ ucl=ids(ucl).sort(seed);uel=ids(uel).sort(seed);
  Object.keys(G.clubs).forEach(function(id){G.clubs[id].cl=0;G.clubs[id].eu=0;});
  ucl.forEach(function(id){G.clubs[id].cl=1;});uel.forEach(function(id){G.clubs[id].eu=1;});
  G.eu.ucl=mkEuComp('Champions League',ucl);
