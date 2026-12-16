@@ -131,6 +131,8 @@ function lvMinute(mi){
  /* events */
  while(LV.ei<evs.length&&evs[LV.ei].m<=mi&&evs[LV.ei].m<=hi){
   var e0=evs[LV.ei];
+  /* your own penalty in a live match: you pick the spot (setpieces.js) */
+  if(LV.cfg.L&&!LV.skipping&&e0.c===G.user&&(e0.pen||e0.how==='pen')&&!e0._pk&&typeof pkAsk==='function'){LV.ball.tx=e0.k==='h'?.895:.105;LV.ball.ty=.5;LV.keep=1;pkAsk(e0);break;}
   /* build-up before a penalty or a free kick: banner and the ball on the spot, then the kick next time round */
   if(!LV.skipping&&(e0.pen||e0.fk||e0.how==='pen'||e0.how==='fk')&&!LV.spre[LV.ei]){
    LV.spre[LV.ei]=1;var att=e0.k==='h',tk=spLast(lvP(e0.p).nm||e0.pn);
@@ -139,7 +141,7 @@ function lvMinute(mi){
    LV.keep=1;break;
   }
   var e=evs[LV.ei++];LV.cfg.addEv(e);if(e.t==='Y'&&e.c===G.user)LV.yc=(LV.yc||0)+1;
-  if(e.t==='G'){LV.sc[e.k]++;LV.mom=e.k==='h'?1:-1;LV.ball.tx=e.k==='h'?1:0;LV.ball.ty=.5;LV.ball.x=LV.ball.tx;if(!LV.skipping){LV.hold=72;lvGoal(e);}}
+  if(e.t==='G'){LV.sc[e.k]++;LV.mom=e.k==='h'?1:-1;LV.ball.tx=e.k==='h'?1:0;LV.ball.ty=e.z?(e.z[1]==='L'?(e.k==='h'?.455:.545):e.z[1]==='R'?(e.k==='h'?.545:.455):.5):.5;LV.ball.x=LV.ball.tx;if(!LV.skipping){LV.hold=72;lvGoal(e);}}
   else if(e.t==='X'&&!LV.skipping&&(e.big||e.pen||e.fk||e.o==='pst')){
    LV.ball.tx=e.k==='h'?(e.o==='w'?1.01:.985):(e.o==='w'?-.01:.015);LV.ball.ty=e.o==='w'?(Math.random()<.5?.38:.62):.5;
    lvBanner((e.pen?(e.o==='sv'?'🧤 SAVED! ':'❌ MISSED! '):e.o==='pst'?'🥅 Off the woodwork! ':e.o==='sv'?'🧤 Great save! ':'😱 Big chance missed! ')+spLast(lvP(e.p).nm||e.pn),e.c===G.user);LV.hold=e.pen?30:14;}
@@ -167,7 +169,7 @@ function lvFrame(){
  if(!$('#lvs')){lvStop();return;}
  LV.t+=.04;
  lvFeed();
- var run=(LV.ph===0||LV.ph===2)&&!LV.pause;
+ var run=(LV.ph===0||LV.ph===2)&&!LV.pause&&!LV.pk;
  if(run)LV.hf++;
  if(run&&LV.hold>0){LV.hold--;if(LV.hold===0){if(LV.keep)LV.keep=0;else{LV.mom=0;LV.ball.tx=.5;LV.ball.ty=.5;}}}
  else if(run){
@@ -291,9 +293,9 @@ ACT.lvpre=function(d){
  if(lvApply({ment:q[2],tac:lvPresetTac(q)})){lvBanner(q[1]+'!',true);lvControls();}
 };
 ACT.lvhpre=function(d){var hs=lvHTState();hs.pre=d.v;lvControls();};
-ACT.lvpause=function(){if(!LV||!LV.cfg.L||LV.ph===1||LV.ph===3)return;LV.pause=true;LV.hs=null;lvControls();};
+ACT.lvpause=function(){if(!LV||!LV.cfg.L||LV.ph===1||LV.ph===3||LV.pk)return;LV.pause=true;LV.hs=null;lvControls();};
 ACT.lvskip=function(){
- if(!LV||LV.ph===1||LV.ph===3||LV.pause)return;
+ if(!LV||LV.ph===1||LV.ph===3||LV.pause||LV.pk)return;
  LV.skipping=true;LV.hold=0;LV.goT=0;var go=$('#lvgo');if(go)go.className='lvgo';
  var to=LV.ph===0?45:95,lim=Math.min(to,lvCap());
  for(var mi=Math.floor(LV.m)+1;mi<=Math.min(lim,94);mi++)lvMinute(mi);

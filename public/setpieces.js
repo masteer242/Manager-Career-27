@@ -59,8 +59,17 @@ function spMatch(ctx){
   /* direct free kicks in shooting range */
   var nf=poisson(1.0*FR*ctx.fac[k]*(0.8+0.2*edge));
   for(var j=0;j<nf;j++){
-   var m2=ri(from,93),pl2=onAt(s,m2),gk2=spKeeper(onAt(S[o],m2)),tk2=spTaker(pl2,lu,'fk'),r2=R(),w2=R();
+   var m2=ri(from,93),pl2=onAt(s,m2),gk2=spKeeper(onAt(S[o],m2)),tk2=spTaker(pl2,lu,'fk'),r2=R(),w2=R(),w4=R();
    if(!tk2)continue;
+   if(spPicks(lu).fkr==='cross'){
+    /* crossed in instead of a shot: a header for the best in the air (same draws as a shot, so online worlds stay level) */
+    var hd=pl2.filter(function(x){return x.pos!=='GK'&&x.id!==tk2.id;});
+    if(hd.length){var tot=0,ws=hd.map(function(x){var w=Math.exp((spSkill(G.players[x.id],'aer')-70)/9)*(x.pos==='CB'||x.pos==='ST'?1.6:1);tot+=w;return w;}),acc=w4*tot,hi=0;for(;hi<hd.length-1;hi++){acc-=ws[hi];if(acc<=0)break;}
+     var hp=G.players[hd[hi].id],dl=G.players[tk2.id],ph=clamp(0.045+(spSkill(hp,'aer')-72)/300+(spSkill(dl,'cor')-75)/600,0.03,0.13);
+     if(r2<ph&&ctx.cnt[k]<9){ctx.cnt[k]++;ev.push({m:m2,t:'G',c:s.c.id,k:k,p:hp.id,pn:hp.nm,as:dl.id,asn:dl.nm,sub:!!hd[hi].sub,how:'hdr',xg:.09,txt:hp.nm+' (header from '+spLast(dl.nm)+'\'s free kick)'});}
+     else{var oh=w2<0.3?'sv':w2<0.8?'w':'b';ev.push({m:m2,t:'X',c:s.c.id,k:k,p:hp.id,pn:hp.nm,o:oh,gk:oh==='sv'&&g2b(gk2)?gk2.id:null,xg:.09,txt:oh==='sv'?spLast(hp.nm)+' heads '+spLast(dl.nm)+'\'s free kick at the keeper':spLast(hp.nm)+' heads '+spLast(dl.nm)+'\'s free kick '+(oh==='w'?'wide':'into a crowd of bodies')});}
+     continue;}
+   }
    var q=G.players[tk2.id],g2=gk2?G.players[gk2.id]:null,pg=clamp(0.035+(spSkill(q,'fk')-75)/360-(g2?(spSkill(g2,'gk')-75)/900:0),0.015,0.11);
    if(r2<pg&&ctx.cnt[k]<9){ctx.cnt[k]++;ev.push({m:m2,t:'G',c:s.c.id,k:k,p:q.id,pn:q.nm,as:null,asn:null,sub:!!tk2.sub,how:'fk',xg:.07,txt:q.nm+' (free kick)'});}
    else{var oc=w2<0.36?'sv':w2<0.7?'b':w2<0.97?'w':'pst';ev.push({m:m2,t:'X',c:s.c.id,k:k,p:q.id,pn:q.nm,fk:1,o:oc,gk:oc==='sv'&&g2?g2.id:null,xg:.07,
@@ -87,13 +96,14 @@ function spMatch(ctx){
 /* a goal from open play gets a little story: header from a corner, long shot, or a normal finish. Returns {sc,as,how} or null to keep the old pick */
 function spGoalShape(s,pl,lu){
  var r=R();
- if(r<0.16){
-  var tk=spTaker(pl,lu,'cor'),cand=pl.filter(function(x){return x.pos!=='GK'&&(!tk||x.id!==tk.id);});
+ var hs=spPicks(lu).corr==='short'?0.1:0.16;
+ if(r<hs){
+  var tk=spTaker(pl,lu,'cor'),rt=spPicks(lu).corr,cand=pl.filter(function(x){return x.pos!=='GK'&&(!tk||x.id!==tk.id);});
   if(!cand.length)return null;
-  var sc=pickWeighted(cand,function(x){var p=G.players[x.id];return (x.pos==='CB'||x.pos==='ST'?1.6:x.pos==='CDM'?1:0.55)*Math.exp((spSkill(p,'aer')-70)/9);});
+  var sc=pickWeighted(cand,function(x){var p=G.players[x.id];return (rt==='near'?(x.pos==='ST'||x.pos==='CAM'?1.8:x.pos==='CB'?1.1:0.6):rt==='far'?(x.pos==='CB'?2:x.pos==='ST'?1.3:0.5):(x.pos==='CB'||x.pos==='ST'?1.6:x.pos==='CDM'?1:0.55))*Math.exp((spSkill(p,'aer')-70)/9);});
   return {sc:sc,as:tk,how:'hdr'};
  }
- return r<0.27?{how:'long'}:null;
+ return r<(spPicks(lu).corr==='short'?0.24:0.27)?{how:'long'}:null;
 }
 
 /* match stats from the events up to minute upTo (live view and full time) */
@@ -164,13 +174,16 @@ function spShootoutHtml(res,hc,ac){
 }
 
 /* ---- tactics: set-piece takers ---- */
+function g2b(g){return !!g;}
+/* corner and free-kick routines: a small choice above the taker box */
+function spRoutine(k,cur,opts){return '<select data-c="sptk" data-k="'+k+'" style="width:100%;margin-top:4px">'+opts.map(function(o){return '<option value="'+(o[0]==='mix'||o[0]==='shoot'?'':o[0])+'" '+(cur===o[0]?'selected':'')+'>Routine: '+o[1]+'</option>';}).join('')+'</select>';}
 function spCardHtml(c,xi){
  var L=G.lineup,sp=L.sp||{},pl=xi.filter(Boolean).map(function(id){return {id:id,pos:P(id).pos};});
  var opts=xi.filter(Boolean).map(function(id){return P(id);}).filter(function(p){return p.pos!=='GK';});
  return '<div class="card" style="padding:10px;margin-top:10px"><div class="row wrap"><b>Set pieces</b><span class="spacer"></span><span class="mut sm">Auto picks your best man on the pitch</span></div>'+
-  '<div class="mut sm" style="margin:4px 0 8px">Penalties depend on shooting and composure, free kicks on shooting, passing and technique, corners on passing. Headers from corners go to your tallest, strongest players. If your pick is not on the pitch, the best man left takes it. Your penalty taker also goes first in a shoot-out.</div>'+
+  '<div class="mut sm" style="margin:4px 0 8px">Penalties depend on shooting and composure, free kicks on shooting, passing and technique, corners on passing. Free kicks can be shot at goal or crossed in for your best headers; corners can go to the near post (strikers), the far post (centre-backs) or be played short (fewer headers, more shots from outside the box). Headers from corners go to your tallest, strongest players. If your pick is not on the pitch, the best man left takes it. Your penalty taker also goes first in a shoot-out.</div>'+
   '<div class="grid g3">'+SP_KINDS.map(function(q){var k=q[0],cur=sp[k]||'',au=spTaker(pl,{},k),ap=au?P(au.id):null;
-   return '<div><div class="sm"><b>'+q[2]+' '+q[1]+'</b></div><select data-c="sptk" data-k="'+k+'" style="width:100%;margin-top:4px"><option value="">Auto'+(ap?' ('+esc(ap.nm)+', '+Math.round(spSkill(ap,k))+')':'')+'</option>'+
+   return '<div><div class="sm"><b>'+q[2]+' '+q[1]+'</b></div>'+(k==='fk'?spRoutine('fkr',sp.fkr||'shoot',[['shoot','Shoot'],['cross','Cross it in']]):k==='cor'?spRoutine('corr',sp.corr||'mix',[['mix','Mixed'],['near','Near post'],['far','Far post'],['short','Short']]):'<div class="mut sm" style="margin-top:4px">Taker</div>')+'<select data-c="sptk" data-k="'+k+'" style="width:100%;margin-top:4px"><option value="">Auto'+(ap?' ('+esc(ap.nm)+', '+Math.round(spSkill(ap,k))+')':'')+'</option>'+
     opts.slice().sort(function(a,b){return spSkill(b,k)-spSkill(a,k);}).map(function(p){return '<option value="'+p.id+'" '+(cur===p.id?'selected':'')+'>'+esc(p.nm)+' · '+Math.round(spSkill(p,k))+'</option>';}).join('')+'</select>'+
     (cur&&xi.indexOf(cur)<0?'<div class="w sm">Not in your XI: auto takes over</div>':'')+'</div>';}).join('')+'</div></div>';
 }
@@ -178,3 +191,57 @@ document.addEventListener('change',function(e){
  var t=e.target;if(!t||!t.dataset||t.dataset.c!=='sptk'||!G||!G.lineup)return;
  var L=G.lineup;L.sp=L.sp||{};if(t.value)L.sp[t.dataset.k]=t.value;else delete L.sp[t.dataset.k];render();
 });
+
+/* ================= PICK YOUR SPOT: your own penalties in a live match =================
+   The match stops and you choose where your taker shoots (6 spots). The keeper dives left, middle or right.
+   The outcome is drawn from a seed made of the match, the minute and your choice, then the rest of the
+   match is played again from that minute (liveChange), exactly as for any other change during a match. */
+var PK_Z=[['TL','Top left'],['TC','Top middle'],['TR','Top right'],['BL','Bottom left'],['BC','Bottom middle'],['BR','Bottom right']];
+var PK_HINT={TL:'Unstoppable if it goes in, but it can fly over',TR:'Unstoppable if it goes in, but it can fly over',TC:'Beats a diving keeper; risky if he stays',BC:'Cheeky: scores if he dives, an easy save if he stays',BL:'Safe and reliable, savable if he guesses right',BR:'Safe and reliable, savable if he guesses right'};
+var PK_SECS=10;
+function pk20(v){return clamp((v-40)/3.4,1,20);}   /* our 0-100 skills on the 1-20 scale the spot model uses */
+function pkAutoZone(){return pickWeighted(PK_Z.map(function(z){return z[0];}),function(z){return {TL:.15,TC:.08,TR:.15,BL:.25,BC:.12,BR:.25}[z];});}
+function pkResolve(z,taker,keeper){
+ var top=z[0]==='T',col=z[1],h=pk20(spSkill(taker,'pen')),kr=keeper?pk20(spSkill(keeper,'gk')):8;
+ var miss=clamp((top?(col==='C'?.12:.17):(col==='C'?.03:.05))+(12-h)*.012,.01,.4);
+ var dive=pickWeighted(['L','C','R'],function(d){return d==='C'?.24:.38;});
+ if(R()<miss)return {r:'miss',dive:dive};
+ var sv=dive===col?(top?(col==='C'?.45:.2):(col==='C'?.9:.55))*clamp(1+(kr-12)*.03,.7,1.3):.02;
+ return {r:R()<sv?'save':'goal',dive:dive};
+}
+function pkAsk(e){
+ var o=e.k==='h'?'a':'h',gk=spKeeper(lvOn(o,e.m)),kp=gk?lvP(gk.id):null,tk=lvP(e.p);
+ LV.pk={e:e,gk:gk?gk.id:null,left:PK_SECS};
+ lvBanner('🎯 PENALTY!',true);
+ var box=$('#lvpk');if(!box){box=document.createElement('div');box.id='lvpk';box.className='lvpk';var p=$('.lvp');if(p)p.appendChild(box);}
+ box.innerHTML='<div class="pkc"><div class="pkt">🎯 PENALTY!</div><div class="pkq">Where should <b>'+esc(tk.nm)+'</b> shoot?</div><div class="mut sm">'+(kp?esc(kp.nm)+' is in goal. ':'')+'Pick a spot. If you don\'t choose in <b id="pks">'+PK_SECS+'s</b>, '+esc(spLast(tk.nm))+' decides himself.</div>'+
+  '<div class="pkgoal">'+PK_Z.map(function(z){return '<button class="pkz" data-a="pkshoot" data-z="'+z[0]+'" title="'+esc(PK_HINT[z[0]])+'"><b>'+z[1]+'</b><small>'+esc(PK_HINT[z[0]])+'</small></button>';}).join('')+'</div></div>';
+ box.style.display='flex';
+ clearInterval(LV.pkT);LV.pkT=setInterval(function(){if(!LV||!LV.pk){clearInterval(LV&&LV.pkT);return;}LV.pk.left--;var s=$('#pks');if(s)s.textContent=Math.max(0,LV.pk.left)+'s';if(LV.pk.left<=0)pkShoot(null);},1000);
+}
+function pkShoot(z){
+ if(!LV||!LV.pk)return;
+ clearInterval(LV.pkT);
+ var P0=LV.pk,e=P0.e,L=LV.cfg.L,res=LV.res,mine=!z;
+ var tk=G.players[e.p],gk=P0.gk?G.players[P0.gk]:null;
+ var key=(G.mp?G.mp.seed:'solo')+'|pk|'+res.h+'|'+res.a+'|'+e.m+'|'+(z||'auto');
+ var out=withSeed(key,function(){if(!z)z=pkAutoZone();return pkResolve(z,tk,gk);});
+ var zn=PK_Z.filter(function(q){return q[0]===z;})[0][1].toLowerCase(),kn=gk?spLast(gk.nm):'the keeper';
+ var kd=out.dive==='C'?kn+' stays big in the middle':out.dive===z[1]?kn+' guesses right':kn+' dives the wrong way';
+ var was=e.t==='G',now=out.r==='goal';
+ e._pk=1;e.z=z;e.dv=out.dive;e.xg=.76;
+ if(now){e.t='G';e.how='pen';e.as=null;e.asn=null;delete e.o;delete e.pen;delete e.gk;e.txt=tk.nm+' (penalty, '+zn+')';}
+ else{e.t='X';e.pen=1;e.o=out.r==='save'?'sv':'w';e.gk=out.r==='save'&&gk?gk.id:null;delete e.how;e.txt=out.r==='save'?'Penalty saved! '+kn+' denies '+spLast(tk.nm)+' ('+zn+')':spLast(tk.nm)+' puts his penalty '+(z[0]==='T'?'over the bar':'wide')+' ('+zn+')';}
+ var box=$('#lvpk');if(box){box.style.display='none';box.innerHTML='';}
+ LV.pk=null;
+ lvBanner(spLast(tk.nm)+' goes '+zn+(mine?' (his own choice)':'')+' · '+kd,true);
+ /* play the rest of the match again from the penalty (late penalties just change the score) */
+ if(was!==now){
+  if(e.m<=88&&L){
+   var nr;try{nr=liveChange(L,{at:e.m,sh:LV.shMods||null});}catch(er){console.error(er);nr=null;}
+   if(nr){LV.res=nr;if(nr.nm)LV.nm=nr.nm;var idx=nr.ev.indexOf(e);if(idx<0)idx=nr.ev.length;LV.ei=idx;LV.sc={h:0,a:0};nr.ev.slice(0,idx).forEach(function(q){if(q.t==='G')LV.sc[q.k]++;});LV.pm=e.m-1;if(LV.cfg.onChange)LV.cfg.onChange(nr,e.m-1);}
+  }else{var d=now?1:-1;if(e.k==='h')res.gh+=d;else res.ga+=d;if(res.rat[e.p]!=null)res.rat[e.p]+=now?1.4:-1.4;}
+ }
+ LV.hold=8;
+}
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-a=pkshoot]');if(!b)return;ev.preventDefault();ev.stopPropagation();pkShoot(b.dataset.z);},true);
