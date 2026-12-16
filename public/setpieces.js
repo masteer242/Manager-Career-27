@@ -245,3 +245,89 @@ function pkShoot(z){
  LV.hold=8;
 }
 document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-a=pkshoot]');if(!b)return;ev.preventDefault();ev.stopPropagation();pkShoot(b.dataset.z);},true);
+
+/* ================= LIVE CUP AND EUROPEAN MATCHES, PICK-YOUR-SPOT SHOOT-OUTS =================
+   Solo careers: your cup or European match is played live like a league match (pick your spot for penalties).
+   If it ends level (or level on aggregate), you take the shoot-out yourself: pick a spot for each of your
+   kicks; the other side's kicks are taken automatically. The result is handed to the week (LIVEPRE) and the
+   tie is decided by the shoot-out you took (res.so / res.pk, read by spDecide).
+   Online rooms keep the automatic version: cup ties with people in them are settled before kick-off. */
+function cupLiveFixture(){
+ if(MP.on&&G.mp)return null;
+ /* the week's cup or European match (a league game the same week is played instantly) */
+ var f=userFixtureThisWeek(G.week+1).filter(function(x){return x.t!=='lg';});
+ return f.length===1?f[0]:null;
+}
+function cupCanLive(){return !!cupLiveFixture();}
+/* does this result go to penalties? cup: level; Europe: level on aggregate in the second leg, or a level final */
+function cupNeedsPens(f,res){
+ if(f.t==='cup')return res.gh===res.ga;
+ var E=G.eu[f.t];if(!E)return false;var ev=E.sched[E.i];if(!ev||ev.k==='g')return false;
+ if(ev.k==='f')return res.gh===res.ga;
+ if(ev.l!==2)return false;
+ var t=E.ties.filter(function(x){return x.h===G.user||x.a===G.user;})[0];if(!t||!t.r||!t.r[0])return false;
+ /* second leg: home side is t.a */
+ return t.r[0][0]+res.ga===t.r[0][1]+res.gh;
+}
+function cupLiveStart(){
+ var f=cupLiveFixture();if(!f)return false;
+ var L;try{L=liveStart({h:f.h,a:f.a});}catch(e){console.error(e);LIVEPRE=null;return false;}
+ var hc=C(f.h),ac=C(f.a);
+ openModal(lvHead(hc,ac,f.comp));var mx=$('.mx');if(mx)mx.style.display='none';
+ lvStart({hc:hc,ac:ac,A:L.A,L:L,addEv:mdAddEv(),end:function(res){
+  if(LIVEPRE)LIVEPRE.ko=1;
+  var go=function(){setTimeout(mdFinish,900);};
+  if(cupNeedsPens(f,res)){var c=$('#lvc');if(c)c.innerHTML='<div class="card"><b>Full time</b><div class="mut sm">Still level. It goes to penalties!</div></div>';setTimeout(function(){soLive(res,function(so){res.so=so;res.pk=so.w;go();});},1400);}
+  else go();
+ }});
+ return true;
+}
+/* the takers and keepers as the match finished */
+function spSoSides(res,side){
+ var s=res.S&&res.S[side];if(!s)return null;
+ var on=s.on.filter(function(x){return x.to>=90&&G.players[x.id];});if(!on.length)on=s.on.filter(function(x){return G.players[x.id];});
+ var gk=spKeeper(on),pk=spPicks(s.lu).pen;
+ var takers=on.filter(function(x){return !gk||x.id!==gk.id;}).sort(function(a,b){return (b.id===pk?99:0)-(a.id===pk?99:0)||spSkill(G.players[b.id],'pen')-spSkill(G.players[a.id],'pen');});
+ if(gk)takers.push(gk);
+ return {tk:takers,gk:gk};
+}
+function soLive(res,done){
+ var us=LV.us||'h',S={h:spSoSides(res,'h'),a:spSoSides(res,'a')};
+ if(!S.h||!S.a){done(spShootout(res,null));return;}
+ var so={k:[],h:0,a:0,w:null},n={h:0,a:0},turn='h',base=(G.mp?G.mp.seed:'solo')+'|so|'+res.h+'|'+res.a+'|'+tAbs();
+ var decided=function(){if(n.h<=5&&n.a<=5){if(so.h>so.a+(5-n.a)||so.a>so.h+(5-n.h))return true;if(n.h<5||n.a<5)return false;}return n.h===n.a&&so.h!==so.a;};
+ var box=$('#lvpk');if(!box){box=document.createElement('div');box.id='lvpk';box.className='lvpk';var p=$('.lvp');if(p)p.appendChild(box);}
+ box.style.display='flex';
+ var nm=function(k){return k==='h'?LV.hc.nm:LV.ac.nm;};
+ var dots=function(k){var l=so.k.filter(function(q){return q.k===k;});var h=l.map(function(q){return '<span class="pk '+(q.ok?'ok':'no')+'" style="opacity:1;animation:none">'+(q.ok?'●':'✕')+'</span>';}).join('');for(var i=l.length;i<5;i++)h+='<span class="pk" style="opacity:.35;animation:none;border:1px solid #5b6a86">·</span>';return h;};
+ var head=function(msg){return '<div class="pkt">PENALTY SHOOT-OUT · '+so.h+' - '+so.a+'</div><div class="sorow"><span>'+esc(nm('h'))+'</span><div>'+dots('h')+'</div></div><div class="sorow"><span>'+esc(nm('a'))+'</span><div>'+dots('a')+'</div></div>'+(msg?'<div class="pkq" style="font-size:15px">'+msg+'</div>':'');};
+ var last='';
+ function kick(k,z){
+  var me=S[k],op=S[k==='h'?'a':'h'],x=me.tk[n[k]%me.tk.length],p=G.players[x.id],g=op.gk?G.players[op.gk.id]:null,idx=so.k.length;
+  var out=withSeed(base+'|'+idx+'|'+(z||'cpu'),function(){
+   if(z){var r=pkResolve(z,p,g);return {ok:r.r==='goal',sv:r.r==='save',dive:r.dive};}
+   var ps=clamp(0.75+(spSkill(p,'pen')-(g?spSkill(g,'gk'):60))/190-(n[k]>=5?0.03:0),0.5,0.9),ok=R()<ps;return {ok:ok,sv:!ok&&R()<0.65&&!!g};
+  });
+  n[k]++;if(out.ok)so[k]++;
+  so.k.push({k:k,p:p.id,pn:p.nm,ok:out.ok?1:0,sv:out.sv?1:0,z:z||null});
+  var zn=z?PK_Z.filter(function(q){return q[0]===z;})[0][1].toLowerCase():null,kn=g?spLast(g.nm):'the keeper';
+  last=esc(spLast(p.nm))+(zn?' goes '+zn+' · '+(out.dive==='C'?kn+' stays in the middle':z&&out.dive===z[1]?kn+' guesses right':kn+' dives the wrong way'):'')+' · '+(out.ok?'<span class="g">SCORES!</span>':out.sv?'<span class="b">SAVED!</span>':'<span class="b">MISSES!</span>');
+  turn=k==='h'?'a':'h';
+  setTimeout(next,1100);
+ }
+ function next(){
+  if(decided()){so.w=so.h>so.a?'h':'a';box.innerHTML='<div class="pkc">'+head(last+'<br>'+(so.w===us?'<span class="g">You win the shoot-out!</span>':'<span class="b">You lose the shoot-out.</span>'))+'</div>';setTimeout(function(){box.style.display='none';box.innerHTML='';done(so);},2600);return;}
+  var k=turn,me=S[k],x=me.tk[n[k]%me.tk.length],p=G.players[x.id];
+  if(k===us){
+   var left=PK_SECS;
+   box.innerHTML='<div class="pkc">'+head(last)+'<div class="pkq">Where should <b>'+esc(p.nm)+'</b> shoot?</div><div class="mut sm">Kick '+(n[k]+1)+(n[k]>=5?' · sudden death':'')+' · <b id="pks">'+left+'s</b>, then he decides himself.</div><div class="pkgoal">'+PK_Z.map(function(z){return '<button class="pkz" data-a="soshoot" data-z="'+z[0]+'" title="'+esc(PK_HINT[z[0]])+'"><b>'+z[1]+'</b><small>'+esc(PK_HINT[z[0]])+'</small></button>';}).join('')+'</div></div>';
+   LV.so={pick:function(z){clearInterval(LV.soT);LV.so=null;kick(k,z||withSeed(base+'|auto|'+so.k.length,pkAutoZone));}};
+   clearInterval(LV.soT);LV.soT=setInterval(function(){left--;var s=$('#pks');if(s)s.textContent=Math.max(0,left)+'s';if(left<=0&&LV.so)LV.so.pick(null);},1000);
+  }else{
+   box.innerHTML='<div class="pkc">'+head(last)+'<div class="pkq">'+esc(p.nm)+' steps up for '+esc(nm(k))+'…</div></div>';
+   setTimeout(function(){kick(k,null);},900);
+  }
+ }
+ next();
+}
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-a=soshoot]');if(!b||!LV||!LV.so)return;ev.preventDefault();ev.stopPropagation();LV.so.pick(b.dataset.z);},true);

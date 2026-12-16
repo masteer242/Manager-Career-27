@@ -452,11 +452,11 @@ function advance(){
 }
 function kickoff(){
  closeModal();
- var live=UI.live!==false&&typeof mdCanLive==='function'&&mdCanLive();
+ var live=UI.live!==false&&typeof mdCanLive==='function'&&(mdCanLive()||(typeof cupCanLive==='function'&&cupCanLive()));
  advancing=true;
  stepGated(function(){
   /* league match day: watched live on the 2D pitch, with the other games in the scores bar (matchday.js) */
-  if(live){var ok=false;try{ok=mdStart();}catch(e){console.error(e);MDPRE=null;LIVEPRE=null;}if(ok)return;}
+  if(live){var ok=false;try{ok=mdStart()||(typeof cupLiveStart==='function'&&cupLiveStart());}catch(e){console.error(e);MDPRE=null;LIVEPRE=null;}if(ok)return;}
   setTimeout(function(){
    var out;try{out=stepWeek();}catch(e){console.error(e);toast('Error: '+e.message);advancing=false;render();return;}
    advancing=false;

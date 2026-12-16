@@ -213,7 +213,7 @@ function liveFinish(L){
 }
 function playMatch(hc,ac,o){
  o=o||{};
- if(LIVEPRE&&!o.ko&&LIVEPRE.h===hc.id&&LIVEPRE.a===ac.id){var pr=LIVEPRE.res;LIVEPRE=null;return pr;}
+ if(LIVEPRE&&(!o.ko||LIVEPRE.ko)&&LIVEPRE.h===hc.id&&LIVEPRE.a===ac.id){var pr=LIVEPRE.res;LIVEPRE=null;return pr;}
  if(MDPRE&&!o.ko&&!o.ghost){var mk=hc.id+'|'+ac.id,mp_=MDPRE[mk];if(mp_){delete MDPRE[mk];mutateFrom(mp_.ev);return mp_;}}
  if(MP.on&&G.mp&&!o.ghost){
   var hx=MP.h2h(hc,ac,o);if(hx)return hx;
