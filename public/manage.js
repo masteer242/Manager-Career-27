@@ -141,6 +141,37 @@ function renew(pid,wage,years){
  p.wage=wage;p.con=years;p.mor=Math.min(100,p.mor+6);
  return {ok:true,msg:p.nm+' signed a new '+years+'-year deal.'};
 }
+/* extend every first-team contract by EXT_YEARS in one go (Squad screen button).
+   Each player is offered what he would accept in the renew dialog (never less than his current wage),
+   contracts are capped at EXT_MAX years, and players who would refuse or would bust the wage budget are skipped.
+   plan only works things out; apply signs the deals. */
+var EXT_YEARS=3,EXT_MAX=5;
+function extendAllPlan(){
+ var c=U(),wb=sumWage(c),rows=[];
+ squad(c).forEach(function(p){
+  var row={id:p.id,nm:p.nm,pos:p.pos,con:p.con,old:p.wage};
+  if(p.lo){row.skip='On loan from another club';}
+  else if(p.fl.indexOf('R')>=0){row.skip='Retiring at the end of the season';}
+  else if(p.con>=EXT_MAX){row.skip='Already on a '+EXT_MAX+'-year deal';}
+  else{
+   var want=wageDemand(p,c)*(1+(65-p.mor)/260);if(p.regen)want=Math.min(want,LEGEND_WAGE_CAP);
+   var wage=Math.max(p.wage,Math.ceil(want*10)/10)
+   var it=interest(p,c,{wage:wage,role:'key'});
+   var share=p.lsh==null?1:p.lsh;
+   if(!it.ok&&it.hard)row.skip=it.reasons.join('; ');
+   else if(wb+(wage-p.wage)*share>c.wb)row.skip='Would go over the wage budget';
+   else{row.yrs=Math.min(EXT_MAX,p.con+EXT_YEARS);row.wage=wage;wb+=(wage-p.wage)*share;}
+  }
+  rows.push(row);
+ });
+ return {rows:rows,ok:rows.filter(function(r){return !r.skip;}),before:sumWage(c),after:wb,budget:c.wb};
+}
+function extendAllApply(){
+ var plan=extendAllPlan();
+ plan.ok.forEach(function(r){var p=P(r.id);p.wage=r.wage;p.con=r.yrs;p.mor=Math.min(100,p.mor+6);});
+ if(plan.ok.length)addNews('club',U().nm+' extend '+plan.ok.length+' contracts in one go');
+ return plan;
+}
 function releaseUser(pid){var p=P(pid);releaseP(p);}
 
 /* ---------- AI market ---------- */

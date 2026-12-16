@@ -163,7 +163,7 @@ function sortBy(list,k,d){
 function th(k,l){return '<th class="s" data-a="sort" data-k="'+k+'">'+l+(UI.sort.k===k?(UI.sort.d>0?' ▲':' ▼'):'')+'</th>';}
 SCR.squad=function(){
  var c=U(),sq=squad(c);
- var h='<h2>First team squad ('+sq.length+'/36)</h2><div class="tabs">'+['ALL','GK','DEF','MID','ATT','DEPTH'].map(function(f){return '<button class="tab '+(UI.posf===f?'on':'')+'" data-a="posf" data-f="'+f+'">'+(f==='DEPTH'?'Squad depth':f)+'</button>';}).join('')+'</div>';
+ var h='<h2>First team squad ('+sq.length+'/36)</h2><div class="tabs">'+['ALL','GK','DEF','MID','ATT','DEPTH'].map(function(f){return '<button class="tab '+(UI.posf===f?'on':'')+'" data-a="posf" data-f="'+f+'">'+(f==='DEPTH'?'Squad depth':f)+'</button>';}).join('')+'<button class="btn sm" style="margin-left:auto" data-a="extall">Extend all contracts (+'+EXT_YEARS+'y)</button></div>';
  if(UI.posf==='DEPTH')return h+depthHtml(c);
  var gr={GK:['GK'],DEF:['CB','LB','RB'],MID:['CDM','CM','CAM'],ATT:['LW','RW','ST']};
  if(UI.posf!=='ALL')sq=sq.filter(function(p){return gr[UI.posf].indexOf(p.pos)>=0;});
@@ -534,6 +534,15 @@ var ACT={
   if(r.ok){setTimeout(function(){closeModal();render();toast(r.msg);},900);}else if(r.stage==='rival'){render();}
  },
  usecounter:function(d){$('#of-fee').value=d.v;},usewage:function(d){$('#of-wage').value=d.v;},
+ extall:function(){
+  var pl=extendAllPlan(),rows=pl.rows.slice().sort(function(a,b){return (a.skip?1:0)-(b.skip?1:0)||POS.indexOf(a.pos)-POS.indexOf(b.pos);});
+  openModal('<h3>Extend all contracts by '+EXT_YEARS+' years</h3><p class="sm mut">Each player gets the wage he would accept (never less than now). Deals are capped at '+EXT_MAX+' years.</p>'+
+   '<p>'+pl.ok.length+' of '+pl.rows.length+' players will sign. Wage bill '+fmtK(pl.before)+' → <b>'+fmtK(pl.after)+'</b> / '+fmtK(pl.budget)+' a week.</p>'+
+   '<div style="max-height:50vh;overflow:auto"><table><tr><th>Pos</th><th>Name</th><th>Contract</th><th>Wage</th><th></th></tr>'+
+   rows.map(function(r){return '<tr><td>'+pb(r.pos)+'</td><td>'+esc(r.nm)+'</td>'+(r.skip?'<td>'+r.con+'y</td><td>'+fmtK(r.old)+'</td><td class="sm mut">'+esc(r.skip)+'</td>':'<td>'+r.con+'y → <b class="g">'+r.yrs+'y</b></td><td>'+fmtK(r.old)+(r.wage>r.old?' → <b>'+fmtK(r.wage)+'</b>':'')+'</td><td></td>')+'</tr>';}).join('')+'</table></div>'+
+   '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn p" data-a="extallgo"'+(pl.ok.length?'':' disabled')+'>Sign '+pl.ok.length+' new deals</button><button class="btn" data-a="close">Cancel</button></div>');
+ },
+ extallgo:function(){var r=extendAllApply();closeModal();render();toast(r.ok.length+' players signed new deals.');},
  renew:function(d){var r=renew(d.id,+$('#rn-wage').value,+$('#rn-yrs').value);$('#of-res').innerHTML='<b class="'+(r.ok?'g':'b')+'">'+esc(r.msg)+'</b>';if(r.ok)render();},
  short:function(d){var i=G.shortlist.indexOf(d.id);if(i>=0)G.shortlist.splice(i,1);else G.shortlist.push(d.id);toast(i>=0?'Removed from shortlist':'Added to shortlist');if($('.mbox'))plModal(d.id);else render();},
  scoutmore:function(d){if(scoutMore(d.id)){toast('Scouts watched him again. The report is sharper.');if($('.mbox'))plModal(d.id);render();}else toast('Not enough budget');},
