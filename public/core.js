@@ -119,7 +119,7 @@ function genSquad(c,l){
  if(real.length>5){var top=real.map(function(r){return r.ovr;}).sort(function(a,b){return b-a;}).slice(0,8);base=Math.max(base,top.reduce(function(a,b){return a+b;},0)/top.length-5);}
  var have={};
  real.forEach(function(r){r.club=c.id;r.lg=l.id;if(r.age>=36&&r.fl.indexOf('L')<0&&R()<0.3)r.fl+='';var p=mkP(r);p.nat=l.c;c.sq.push(p.id);have[r.pos]=(have[r.pos]||0)+1;});
- var full=real.length>=22;   /* clubs with a full real squad get no made-up fillers or prospects (data5.js) */
+ var full=real.length>=22||(c.at&&real.length>=20);   /* clubs with a full real squad (or an all-time one, alltime.js) get no made-up fillers or prospects (data5.js) */
  POS.forEach(function(pos){
   var n=full?0:Math.max(0,need[pos]-(have[pos]||0));
   for(var i=0;i<n;i++){

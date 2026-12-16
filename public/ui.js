@@ -1,6 +1,6 @@
 'use strict';
 /* ================= UI ================= */
-var UI={screen:'home',tab:{},sort:{k:'ovr',d:-1},posf:'ALL',newsf:'all',selSlot:null,setup:{lg:'ENG2',club:4,q:'',set:{real:'balanced',board:'normal',sack:'normal',openPot:false,regens:false,gems:false,talent:'normal',growth:'medium',diff:'hard'}},ts:{q:'',pos:'ALL',minO:'',maxAge:'',lg:'ALL',maxFee:'',sort:'ovr'},mq:[],retOpts:null,lgView:null,anim:null};
+var UI={screen:'home',tab:{},sort:{k:'ovr',d:-1},posf:'ALL',newsf:'all',selSlot:null,setup:{lg:'ENG2',club:4,q:'',set:{real:'balanced',board:'normal',sack:'normal',openPot:false,regens:false,allTime:false,gems:false,talent:'normal',growth:'medium',diff:'hard'}},ts:{q:'',pos:'ALL',minO:'',maxAge:'',lg:'ALL',maxFee:'',sort:'ovr'},mq:[],retOpts:null,lgView:null,anim:null};
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function oc(v){return v>=90?'o9':v>=80?'o8':v>=70?'o7':v>=60?'o6':v>=50?'o5':'o4';}

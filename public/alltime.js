@@ -1,0 +1,110 @@
+'use strict';
+/* ================= ALL-TIME SQUADS: a world where clubs field their greatest ever players =================
+   With "All-time squads" on in the world settings (G.set.allTime), every club listed in ALLTIME (all 23 clubs that are or were in the 2026-27 Premier League, plus 13 European giants) starts the career
+   with its all-time best squad instead of its 2026-27 one: Spurs get Jennings, King, Hoddle, Gascoigne, Bale, Kane...
+   Every legend starts at his peak (age 25-29 unless given) with his peak rating, so the first seasons are the
+   all-time XIs at their best. Clubs without a list keep their real 2026-27 squads, minus anyone who is in an
+   all-time list (each legend plays for one club only). Legend regens with the same name are left out.
+   Rows: "Name|POS|OVR" or "Name|POS|OVR|AGE". A player who starred at several clubs is listed at one only.
+   Nothing here draws random numbers outside genSquad/seedFreeAgents, which every friend runs with the same
+   settings and seed, so online worlds stay identical. */
+
+var ALLTIME={
+/* ---------------- Premier League ---------------- */
+'Arsenal':{fm:'4-4-2',p:"David Seaman|GK|87;Jens Lehmann|GK|85;Lee Dixon|RB|84;Lauren|RB|82;Tony Adams|CB|88;Sol Campbell|CB|87;Martin Keown|CB|84;William Saliba|CB|88|25;Nigel Winterburn|LB|83;Kenny Sansom|LB|83;Patrick Vieira|CDM|91;Declan Rice|CM|88|27;Cesc Fabregas|CM|88;Liam Brady|CM|86;Martin Odegaard|CAM|88|27;Robert Pires|LW|89;Marc Overmars|LW|86;Freddie Ljungberg|RW|85;Bukayo Saka|RW|89|25;Thierry Henry|ST|94;Dennis Bergkamp|CAM|91;Ian Wright|ST|88;Robin van Persie|ST|89"},
+'Man City':{fm:'4-3-3',p:"Ederson|GK|88;Joe Hart|GK|84;Kyle Walker|RB|87;Pablo Zabaleta|RB|83;Vincent Kompany|CB|88;Ruben Dias|CB|88;John Stones|CB|86;Aymeric Laporte|CB|85;Joao Cancelo|LB|87;Aleksandar Kolarov|LB|82;Rodri|CDM|91;Fernandinho|CDM|86;Yaya Toure|CM|89;Kevin De Bruyne|CM|92;Ilkay Gundogan|CM|87;David Silva|CAM|90;Bernardo Silva|RW|88;Phil Foden|LW|88|26;Riyad Mahrez|RW|86;Raheem Sterling|LW|87;Colin Bell|CM|85;Sergio Aguero|ST|91;Erling Haaland|ST|93|26;Carlos Tevez|ST|86"},
+'Liverpool':{fm:'4-3-3',p:"Ray Clemence|GK|88;Alisson|GK|89;Bruce Grobbelaar|GK|84;Phil Neal|RB|85;Trent Alexander-Arnold|RB|87;Alan Hansen|CB|89;Virgil van Dijk|CB|91;Sami Hyypia|CB|86;Mark Lawrenson|CB|86;Jamie Carragher|CB|85;Andrew Robertson|LB|87;Alan Kennedy|LB|82;Graeme Souness|CM|89;Steven Gerrard|CM|91;Xabi Alonso|CDM|88;Fabinho|CDM|86;Terry McDermott|CM|84;John Barnes|LW|89;Mohamed Salah|RW|91;Sadio Mane|LW|88;Kevin Keegan|ST|89;Kenny Dalglish|ST|91;Ian Rush|ST|89;Robbie Fowler|ST|87;Michael Owen|ST|87"},
+'Chelsea':{fm:'4-2-3-1',p:"Petr Cech|GK|90;Peter Bonetti|GK|83;Branislav Ivanovic|RB|84;Cesar Azpilicueta|RB|85;John Terry|CB|89;Ricardo Carvalho|CB|87;Marcel Desailly|CB|87;Gary Cahill|CB|84;Ashley Cole|LB|88;Claude Makelele|CDM|88;N'Golo Kante|CDM|89;Michael Essien|CM|87;Frank Lampard|CAM|90;Dennis Wise|CM|82;Juan Mata|CAM|85;Gianfranco Zola|CAM|88;Cole Palmer|CAM|88|24;Eden Hazard|LW|91;Willian|RW|84;Damien Duff|LW|84;Joe Cole|RW|84;Didier Drogba|ST|90;Peter Osgood|ST|84"},
+'Man United':{fm:'4-4-2',p:"Peter Schmeichel|GK|91;Edwin van der Sar|GK|89;Gary Neville|RB|85;Denis Irwin|LB|86;Patrice Evra|LB|86;Rio Ferdinand|CB|89;Nemanja Vidic|CB|89;Jaap Stam|CB|88;Steve Bruce|CB|84;Gary Pallister|CB|85;Duncan Edwards|CB|87;Roy Keane|CM|90;Paul Scholes|CM|90;Bryan Robson|CM|88;Michael Carrick|CDM|85;Bobby Charlton|CAM|91;Bruno Fernandes|CAM|87|29;David Beckham|RW|89;Ryan Giggs|LW|89;George Best|RW|92;Eric Cantona|ST|90;Wayne Rooney|ST|90;Ruud van Nistelrooy|ST|89;Denis Law|ST|88;Ole Gunnar Solskjaer|ST|84"},
+'Tottenham':{fm:'4-4-2',p:"Pat Jennings|GK|88;Hugo Lloris|GK|87;Paul Robinson|GK|82;Stephen Carr|RB|83;Joe Kinnear|RB|81;Ledley King|CB|88;Gary Mabbutt|CB|83;Jan Vertonghen|CB|86;Toby Alderweireld|CB|86;Mike England|CB|83;Danny Rose|LB|82;Cyril Knowles|LB|82;Danny Blanchflower|CDM|87;Dave Mackay|CM|87;Glenn Hoddle|CAM|89;Paul Gascoigne|CM|88;Ossie Ardiles|CM|85;Mousa Dembele|CM|85;Christian Eriksen|CAM|87;Gareth Bale|RW|90;Son Heung-min|LW|89;Cliff Jones|LW|85;Chris Waddle|RW|85;Harry Kane|ST|91;Jimmy Greaves|ST|89;Gary Lineker|ST|87;Jurgen Klinsmann|ST|87;Teddy Sheringham|ST|85"},
+'Newcastle':{fm:'4-4-2',p:"Shay Given|GK|85;Nick Pope|GK|83;Kieran Trippier|RB|84;Warren Barton|RB|80;Steve Howey|CB|80;Philippe Albert|CB|82;Fabian Schar|CB|82;Sven Botman|CB|83;John Beresford|LB|80;Bruno Guimaraes|CM|87|28;David Batty|CDM|83;Gary Speed|CM|84;Robert Lee|CM|83;Yohan Cabaye|CM|82;Peter Beardsley|CAM|86;David Ginola|LW|86;Keith Gillespie|RW|80;Nolberto Solano|RW|81;Anthony Gordon|LW|84|25;Alan Shearer|ST|91;Andy Cole|ST|86;Les Ferdinand|ST|86;Jackie Milburn|ST|85;Malcolm Macdonald|ST|84;Faustino Asprilla|ST|83"},
+'Aston Villa':{fm:'4-2-3-1',p:"Emiliano Martinez|GK|87;Mark Bosnich|GK|82;Nigel Spink|GK|80;Matty Cash|RB|82;Paul McGrath|CB|87;Ugo Ehiogu|CB|82;Olof Mellberg|CB|82;Ezri Konsa|CB|83;Gareth Southgate|CB|81;Steve Staunton|LB|81;Gareth Barry|CDM|83;Dennis Mortimer|CM|82;Gordon Cowans|CM|83;John McGinn|CM|83;Andy Townsend|CM|80;David Platt|CAM|86;Jack Grealish|LW|85;Ashley Young|RW|82;Tony Morley|LW|81;Dwight Yorke|ST|85;Ollie Watkins|ST|86;Peter Withe|ST|81;Dalian Atkinson|ST|81;Christian Benteke|ST|82"},
+'Brighton':{fm:'4-2-3-1',p:"Bart Verbruggen|GK|81;Robert Sanchez|GK|80;Joel Veltman|RB|78;Bruno Saltor|RB|76;Lewis Dunk|CB|82;Shane Duffy|CB|78;Adam Webster|CB|78;Marc Cucurella|LB|83;Pervis Estupinan|LB|81;Moises Caicedo|CDM|87;Alexis Mac Allister|CM|87;Yves Bissouma|CDM|82;Carlos Baleba|CDM|82|23;Pascal Gross|CAM|82;Brian Horton|CM|76;Kaoru Mitoma|LW|83;Leandro Trossard|LW|82;Solly March|RW|79;Joao Pedro|ST|83|25;Peter Ward|ST|79;Glenn Murray|ST|78;Danny Welbeck|ST|79;Evan Ferguson|ST|80|22"},
+'Crystal Palace':{fm:'3-4-2-1',p:"Nigel Martyn|GK|83;Dean Henderson|GK|81;Julian Speroni|GK|78;Joel Ward|RB|77;Daniel Munoz|RB|81;Marc Guehi|CB|84;Joachim Andersen|CB|81;Maxence Lacroix|CB|80;Andy Thorn|CB|76;Tyrick Mitchell|LB|80;Geoff Thomas|CM|78;Luka Milivojevic|CDM|79;James McArthur|CM|78;Adam Wharton|CM|82|22;Eberechi Eze|CAM|85;Michael Olise|RW|86|24;Wilfried Zaha|LW|84;Attilio Lombardo|RW|78;Mark Bright|ST|79;Andy Johnson|ST|80;Jean-Philippe Mateta|ST|81;Ismaila Sarr|RW|80"},
+'Bournemouth':{fm:'4-2-3-1',p:"Artur Boruc|GK|78;Neto|GK|78;Simon Francis|RB|75;Adam Smith|RB|76;Steve Cook|CB|77;Nathan Ake|CB|82;Illia Zabarnyi|CB|82|24;Charlie Daniels|LB|76;Milos Kerkez|LB|82|23;Lewis Cook|CM|78;Andrew Surman|CM|75;Harry Arter|CM|77;Ryan Christie|CM|78;Philip Billing|CAM|77;Ryan Fraser|LW|80;Junior Stanislas|LW|76;Justin Kluivert|RW|80;David Brooks|RW|78;Antoine Semenyo|RW|83|26;Callum Wilson|ST|81;Joshua King|ST|80;Evanilson|ST|79"},
+'Everton':{fm:'4-4-2',p:"Neville Southall|GK|89;Jordan Pickford|GK|84;Gary Stevens|RB|83;Seamus Coleman|RB|82;Kevin Ratcliffe|CB|85;Derek Mountfield|CB|80;Phil Jagielka|CB|82;Brian Labone|CB|83;Leighton Baines|LB|84;Pat van den Hauwe|LB|80;Peter Reid|CM|86;Paul Bracewell|CM|82;Mikel Arteta|CM|84;Alan Ball|CM|86;Howard Kendall|CM|84;Tim Cahill|CAM|83;Kevin Sheedy|LW|84;Trevor Steven|RW|84;Steven Pienaar|LW|81;Dixie Dean|ST|89;Graeme Sharp|ST|84;Andy Gray|ST|83;Romelu Lukaku|ST|85;Bob Latchford|ST|83;Duncan Ferguson|ST|81"},
+'Fulham':{fm:'4-2-3-1',p:"Mark Schwarzer|GK|80;Bernd Leno|GK|81;Kenny Tete|RB|77;George Cohen|RB|80;Brede Hangeland|CB|81;Aaron Hughes|CB|78;Calvin Bassey|CB|78;Antonee Robinson|LB|81;Paul Konchesky|LB|76;Joao Palhinha|CDM|85;Danny Murphy|CM|80;Johnny Haynes|CAM|85;Steed Malbranque|CM|79;Andreas Pereira|CAM|79;Simon Davies|RW|78;Clint Dempsey|CAM|81;Luis Boa Morte|LW|79;Alex Iwobi|LW|80;Louis Saha|ST|82;Aleksandar Mitrovic|ST|83;Bobby Zamora|ST|79;Brian McBride|ST|78"},
+'Brentford':{fm:'4-3-3',p:"David Raya|GK|84;Mark Flekken|GK|79;Rico Henry|LB|78;Aaron Hickey|RB|78;Mads Roerslev|RB|75;Pontus Jansson|CB|79;Ethan Pinnock|CB|79;Nathan Collins|CB|80;Kristoffer Ajer|CB|78;Christian Norgaard|CDM|80;Vitaly Janelt|CM|78;Mathias Jensen|CM|79;Mikkel Damsgaard|CAM|79;Josh Dasilva|CM|76;Said Benrahma|LW|80;Bryan Mbeumo|RW|85;Yoane Wissa|LW|82;Kevin Schade|LW|78;Sergi Canos|RW|76;Ivan Toney|ST|84;Neal Maupay|ST|77;Dean Holdsworth|ST|76;Marcus Gayle|ST|74"},
+'Nottingham Forest':{fm:'4-4-2',p:"Peter Shilton|GK|90;Mark Crossley|GK|79;Matz Sels|GK|81;Viv Anderson|RB|85;Neco Williams|RB|78;Kenny Burns|CB|87;Larry Lloyd|CB|83;Des Walker|CB|86;Murillo|CB|83|24;Nikola Milenkovic|CB|82;Stuart Pearce|LB|87;Frank Clark|LB|79;John McGovern|CM|83;Archie Gemmill|CM|85;Ian Bowyer|CM|81;Morgan Gibbs-White|CAM|84;John Robertson|LW|88;Martin O'Neill|RW|83;Steve Hodge|CM|80;Anthony Elanga|RW|82|24;Trevor Francis|ST|87;Tony Woodcock|ST|84;Garry Birtles|ST|82;Nigel Clough|CAM|84;Stan Collymore|ST|84;Chris Wood|ST|81"},
+'West Ham':{fm:'4-4-2',p:"Phil Parkes|GK|84;Ludek Miklosko|GK|81;Lukasz Fabianski|GK|80;Billy Bonds|CB|85;Bobby Moore|CB|91;Alvin Martin|CB|83;Kurt Zouma|CB|80;Angelo Ogbonna|CB|79;Aaron Cresswell|LB|79;Julian Dicks|LB|82;Frank Lampard Sr|LB|80;Vladimir Coufal|RB|78;Trevor Brooking|CAM|87;Alan Devonshire|LW|82;Mark Noble|CM|81;Scott Parker|CM|82;Lucas Paqueta|CAM|84;Dimitri Payet|LW|85;Paolo Di Canio|LW|86;Jarrod Bowen|RW|84;Martin Peters|CM|86;Geoff Hurst|ST|87;Tony Cottee|ST|81;Michail Antonio|ST|79;Frank McAvennie|ST|80"},
+'Leeds':{fm:'4-4-2',p:"John Lukic|GK|82;Gary Sprake|GK|80;Paul Reaney|RB|83;Paul Madeley|CB|84;Jack Charlton|CB|86;Norman Hunter|CB|86;Lucas Radebe|CB|83;Jonathan Woodgate|CB|84;Terry Cooper|LB|84;Tony Dorigo|LB|81;Billy Bremner|CM|90;Johnny Giles|CM|88;Gary McAllister|CM|85;Gordon Strachan|RW|85;Peter Lorimer|RW|86;Eddie Gray|LW|86;Harry Kewell|LW|85;Raphinha|RW|85;Kalvin Phillips|CDM|81;Lee Bowyer|CM|80;Allan Clarke|ST|88;Mick Jones|ST|84;Mark Viduka|ST|85;Alan Smith|ST|81;Tony Yeboah|ST|84;Lee Chapman|ST|79"},
+'Sunderland':{fm:'4-4-2',p:"Jimmy Montgomery|GK|83;Thomas Sorensen|GK|80;Craig Gordon|GK|81;Dick Malone|RB|78;Wes Brown|CB|79;John O'Shea|CB|79;Charlie Hurley|CB|84;Dave Watson|CB|83;Jody Craddock|CB|76;Michael Gray|LB|79;Kevin Ball|CDM|78;Granit Xhaka|CM|85;Lee Cattermole|CDM|77;Bobby Kerr|CM|79;Ian Porterfield|CM|78;Raich Carter|CAM|85;Len Shackleton|CAM|85;Sebastian Larsson|RW|78;Adam Johnson|RW|80;Allan Johnston|LW|78;Kieran Richardson|LW|77;Niall Quinn|ST|82;Kevin Phillips|ST|84;Marco Gabbiadini|ST|80;Darren Bent|ST|82;Asamoah Gyan|ST|79"},
+'Wolves':{fm:'4-3-3',p:"Bert Williams|GK|84;Rui Patricio|GK|82;Jose Sa|GK|80;Matt Doherty|RB|79;Nelson Semedo|RB|80;Billy Wright|CB|88;Conor Coady|CB|80;Willy Boly|CB|79;Romain Saiss|CB|78;Rayan Ait-Nouri|LB|83|25;Derek Parkin|LB|81;Ron Flowers|CDM|83;Bill Slater|CM|83;Ruben Neves|CDM|84;Joao Moutinho|CM|84;Kenny Hibbitt|CAM|80;Dave Wagstaffe|LW|81;Johnny Hancocks|RW|83;Jimmy Mullen|LW|82;Adama Traore|RW|80;Diogo Jota|LW|84;Matheus Cunha|CAM|84|27;Steve Bull|ST|83;John Richards|ST|83;Derek Dougan|ST|82;Raul Jimenez|ST|82"},
+'Burnley':{fm:'4-4-2',p:"Adam Blacklaw|GK|79;Tom Heaton|GK|78;John Angus|RB|80;Matthew Lowton|RB|75;Brian Miller|CB|79;James Tarkowski|CB|82;Ben Mee|CB|79;Michael Keane|CB|79;Alex Elder|LB|79;Charlie Taylor|LB|75;Jimmy Adamson|CM|81;Jack Cork|CM|76;Ashley Westwood|CM|76;Ralph Coates|CM|81;Jimmy McIlroy|CAM|86;John Connelly|RW|83;Leighton James|LW|81;Robbie Brady|LW|76;Johann Gudmundsson|RW|76;Ray Pointer|ST|82;Jimmy Robson|ST|80;Andre Gray|ST|76;Jay Rodriguez|ST|77;Ashley Barnes|ST|76"},
+/* promoted for 2026-27 (data2.js swaps them in for West Ham, Wolves and Burnley, whose lists are still used in the Championship) */
+'Coventry':{fm:'4-4-2',p:"Steve Ogrizovic|GK|82;Carl Rushworth|GK|77;Brian Borrows|RB|79;Milan van Ewijk|RB|77;Brian Kilcline|CB|79;Trevor Peake|CB|78;Gary Breen|CB|77;Richard Shaw|CB|76;Bobby Thomas|CB|76;Greg Downs|LB|76;Jay Dasilva|LB|76;Lloyd McGrath|CDM|76;Gustavo Hamer|CM|78;Ben Sheaf|CM|76;Mustapha Hadji|CAM|80;Callum O'Hare|CAM|77;Dave Bennett|RW|78;Tommy Hutchison|LW|80;Peter Ndlovu|LW|80;Viktor Gyokeres|ST|87;Cyrille Regis|ST|83;Dion Dublin|ST|83;Ian Wallace|ST|80;Darren Huckerby|ST|79;Robbie Keane|ST|81"},
+'Ipswich':{fm:'4-4-2',p:"Paul Cooper|GK|80;Richard Wright|GK|79;Mick Mills|RB|84;George Burley|RB|82;Terry Butcher|CB|86;Kevin Beattie|CB|86;Allan Hunter|CB|82;Russell Osman|CB|82;Hermann Hreidarsson|LB|77;Leif Davis|LB|79;Frans Thijssen|CM|85;Arnold Muhren|CM|85;John Wark|CM|85;Matt Holland|CM|79;Jim Magilton|CM|79;Sam Morsy|CDM|77;Eric Gates|CAM|82;Clive Woods|LW|80;Jimmy Leadbetter|LW|78;Kieron Dyer|RW|80;Omari Hutchinson|RW|80|23;Paul Mariner|ST|85;Alan Brazil|ST|83;Ray Crawford|ST|82;Liam Delap|ST|81|23;Marcus Stewart|ST|79"},
+'Hull City':{fm:'4-4-2',p:"Allan McGregor|GK|79;Boaz Myhill|GK|77;Sam Ricketts|RB|75;Liam Rosenior|RB|75;Harry Maguire|CB|82;Curtis Davies|CB|79;Michael Dawson|CB|79;Jacob Greaves|CB|77;Alex Bruce|CB|75;Andy Dawson|LB|76;Jake Livermore|CDM|78;Tom Huddlestone|CM|80;Mohamed Diame|CM|79;Jimmy Bullard|CM|79;Ryan Mason|CM|78;Geovanni|CAM|79;Nick Barmby|CAM|79;Robert Snodgrass|RW|79;Ahmed Elmohamady|RW|77;Kamil Grosicki|LW|77;Keane Lewis-Potter|LW|77;Ken Wagstaff|ST|79;Chris Chilton|ST|78;Dean Windass|ST|78;Nikica Jelavic|ST|78;Abel Hernandez|ST|77"},
+/* ---------------- Europe ---------------- */
+'Real Madrid':{fm:'4-3-3',p:"Iker Casillas|GK|91;Thibaut Courtois|GK|90;Dani Carvajal|RB|86;Michel Salgado|RB|82;Sergio Ramos|CB|91;Fernando Hierro|CB|88;Raphael Varane|CB|87;Pepe|CB|86;Roberto Carlos|LB|90;Marcelo|LB|87;Fernando Redondo|CDM|89;Toni Kroos|CM|90;Luka Modric|CM|91;Zinedine Zidane|CAM|94;Jude Bellingham|CAM|90|24;Francisco Gento|LW|88;Amancio|RW|87;Vinicius Junior|LW|91|27;Cristiano Ronaldo|ST|95;Alfredo Di Stefano|ST|94;Ferenc Puskas|ST|93;Raul|ST|89;Karim Benzema|ST|91;Emilio Butragueno|ST|86;Hugo Sanchez|ST|87"},
+'Barcelona':{fm:'4-3-3',p:"Victor Valdes|GK|86;Andoni Zubizarreta|GK|85;Marc-Andre ter Stegen|GK|88;Dani Alves|RB|89;Carles Puyol|CB|89;Gerard Pique|CB|89;Ronald Koeman|CB|88;Eric Abidal|LB|84;Jordi Alba|LB|86;Sergio Busquets|CDM|89;Xavi Hernandez|CM|92;Andres Iniesta|CM|92;Pep Guardiola|CDM|86;Michael Laudrup|CAM|89;Ladislao Kubala|CAM|88;Ronaldinho|LW|93;Rivaldo|LW|90;Luis Figo|RW|90;Hristo Stoichkov|LW|89;Lamine Yamal|RW|90|19;Lionel Messi|RW|97;Luis Suarez|ST|91;Pedri|CM|88|23"},
+'Atletico Madrid':{fm:'4-4-2',p:"Jan Oblak|GK|91;Abel Resino|GK|80;Juanfran|RB|84;Diego Godin|CB|89;Joao Miranda|CB|85;Jose Maria Gimenez|CB|85;Filipe Luis|LB|85;Gabi|CDM|83;Koke|CM|86;Diego Simeone|CM|86;Tiago|CM|83;Arda Turan|LW|85;Jose Antonio Reyes|RW|83;Saul Niguez|CM|85;Rodrigo De Paul|CM|84;Paulo Futre|LW|86;Antoine Griezmann|ST|90;Fernando Torres|ST|89;Diego Forlan|ST|87;Radamel Falcao|ST|89;Diego Costa|ST|87;Kiko|ST|83;Luis Aragones|ST|85"},
+'Bayern Munich':{fm:'4-2-3-1',p:"Manuel Neuer|GK|92;Oliver Kahn|GK|91;Sepp Maier|GK|88;Philipp Lahm|RB|90;Joshua Kimmich|CDM|89;Franz Beckenbauer|CB|94;Jerome Boateng|CB|87;Klaus Augenthaler|CB|85;Paul Breitner|LB|88;David Alaba|LB|87;Lothar Matthaus|CM|91;Bastian Schweinsteiger|CM|89;Stefan Effenberg|CM|88;Michael Ballack|CM|88;Thomas Muller|CAM|88;Franck Ribery|LW|90;Arjen Robben|RW|90;Mehmet Scholl|CAM|85;Jamal Musiala|CAM|89|23;Gerd Muller|ST|93;Karl-Heinz Rummenigge|ST|91;Robert Lewandowski|ST|92;Giovane Elber|ST|85"},
+'Borussia Dortmund':{fm:'4-2-3-1',p:"Roman Weidenfeller|GK|84;Stefan Klos|GK|82;Lukasz Piszczek|RB|84;Stefan Reuter|RB|83;Mats Hummels|CB|88;Jurgen Kohler|CB|87;Matthias Sammer|CB|89;Neven Subotic|CB|83;Marcel Schmelzer|LB|81;Paulo Sousa|CDM|85;Sebastian Kehl|CDM|81;Andreas Moller|CAM|87;Tomas Rosicky|CAM|85;Mario Gotze|CAM|86;Shinji Kagawa|CAM|84;Jadon Sancho|RW|85;Marco Reus|LW|88;Lars Ricken|CM|81;Stephane Chapuisat|ST|85;Karl-Heinz Riedle|ST|84;Pierre-Emerick Aubameyang|ST|88;Michael Zorc|CM|83"},
+'Juventus':{fm:'4-4-2',p:"Gianluigi Buffon|GK|93;Dino Zoff|GK|90;Lilian Thuram|RB|88;Claudio Gentile|CB|87;Gaetano Scirea|CB|90;Fabio Cannavaro|CB|90;Giorgio Chiellini|CB|88;Leonardo Bonucci|CB|86;Antonio Cabrini|LB|86;Marco Tardelli|CM|87;Edgar Davids|CM|87;Paul Pogba|CM|87;Arturo Vidal|CM|85;Michel Platini|CAM|94;Pavel Nedved|LW|90;Mauro Camoranesi|RW|84;Alessandro Del Piero|ST|91;Roberto Baggio|CAM|91;Omar Sivori|ST|88;David Trezeguet|ST|87;Paolo Rossi|ST|87;John Charles|ST|87"},
+'AC Milan':{fm:'4-4-2',p:"Dida|GK|86;Sebastiano Rossi|GK|84;Mauro Tassotti|RB|85;Cafu|RB|90;Franco Baresi|CB|93;Alessandro Nesta|CB|91;Alessandro Costacurta|CB|87;Paolo Maldini|LB|94;Frank Rijkaard|CDM|90;Gennaro Gattuso|CDM|86;Andrea Pirlo|CM|91;Clarence Seedorf|CM|88;Kaka|CAM|92;Gianni Rivera|CAM|89;Ruud Gullit|CAM|91;Roberto Donadoni|RW|85;Rafael Leao|LW|86|27;Marco van Basten|ST|94;Andriy Shevchenko|ST|91;George Weah|ST|90;Filippo Inzaghi|ST|86;Jean-Pierre Papin|ST|86"},
+'Inter':{fm:'3-5-2',p:"Julio Cesar|GK|88;Walter Zenga|GK|87;Javier Zanetti|RB|88;Maicon|RB|87;Giuseppe Bergomi|CB|87;Walter Samuel|CB|86;Lucio|CB|87;Marco Materazzi|CB|83;Milan Skriniar|CB|84;Giacinto Facchetti|LB|89;Andreas Brehme|LB|87;Esteban Cambiasso|CDM|86;Nicolo Barella|CM|87|29;Wesley Sneijder|CAM|89;Sandro Mazzola|CAM|88;Luis Suarez Miramontes|CM|87;Ronaldo Nazario|ST|95;Samuel Eto'o|ST|89;Diego Milito|ST|86;Christian Vieri|ST|88;Lautaro Martinez|ST|88|29;Alessandro Altobelli|ST|85"},
+'Napoli':{fm:'4-3-3',p:"Pepe Reina|GK|84;Alex Meret|GK|81;Giovanni Di Lorenzo|RB|84;Kalidou Koulibaly|CB|88;Ciro Ferrara|CB|86;Raul Albiol|CB|82;Kim Min-jae|CB|85;Faouzi Ghoulam|LB|81;Stanislav Lobotka|CDM|84;Jorginho|CDM|84;Marek Hamsik|CM|87;Allan|CM|82;Salvatore Bagni|CM|81;Diego Maradona|CAM|96;Lorenzo Insigne|LW|86;Khvicha Kvaratskhelia|LW|88|25;Jose Callejon|RW|83;Dries Mertens|ST|85;Careca|ST|88;Gonzalo Higuain|ST|88;Victor Osimhen|ST|87|27;Ezequiel Lavezzi|RW|83"},
+'Paris Saint-Germain':{fm:'4-3-3',p:"Gianluigi Donnarumma|GK|88;Keylor Navas|GK|86;Bernard Lama|GK|82;Thiago Silva|CB|89;Marquinhos|CB|88;Presnel Kimpembe|CB|82;Achraf Hakimi|RB|88|28;Nuno Mendes|LB|86|24;Maxwell|LB|81;Marco Verratti|CM|88;Thiago Motta|CDM|84;Blaise Matuidi|CM|84;Vitinha|CM|88|26;Rai|CAM|86;Angel Di Maria|RW|88;Ousmane Dembele|RW|91|29;Neymar|LW|92;Kylian Mbappe|ST|93|27;Zlatan Ibrahimovic|ST|92;Edinson Cavani|ST|88;Pauleta|ST|83"},
+'Ajax':{fm:'4-3-3',p:"Heinz Stuy|GK|80;Stanley Menzo|GK|79;Maarten Stekelenburg|GK|81;Wim Suurbier|RB|83;Michael Reiziger|RB|82;Barry Hulshoff|CB|84;Frank de Boer|CB|87;Danny Blind|CB|85;Matthijs de Ligt|CB|86;Ruud Krol|LB|89;Johan Neeskens|CM|90;Arie Haan|CM|86;Gerrie Muhren|CM|84;Frenkie de Jong|CM|87;Ronald de Boer|CM|84;Johan Cruyff|ST|96;Jari Litmanen|CAM|88;Rafael van der Vaart|CAM|85;Piet Keizer|LW|88;Sjaak Swart|RW|84;Finidi George|RW|83;Patrick Kluivert|ST|87;Klaas-Jan Huntelaar|ST|84"},
+'Benfica':{fm:'4-4-2',p:"Costa Pereira|GK|82;Manuel Bento|GK|84;Silvio|RB|78;Germano|CB|84;Humberto Coelho|CB|85;Luisao|CB|83;Carlos Mozer|CB|83;Fabio Coentrao|LB|83;Mario Coluna|CM|89;Enzo Fernandez|CM|85;Valdo|CM|82;Rui Costa|CAM|89;Joao Felix|CAM|83;Pablo Aimar|CAM|84;Fernando Chalana|LW|86;Simao|LW|84;Jose Augusto|RW|85;Eusebio|ST|95;Jose Aguas|ST|85;Nene|ST|85;Nuno Gomes|ST|82;Oscar Cardozo|ST|82"},
+'Porto':{fm:'4-3-3',p:"Vitor Baia|GK|86;Helton|GK|82;Joao Pinto|RB|83;Paulo Ferreira|RB|82;Jorge Costa|CB|85;Aloisio|CB|82;Bruno Alves|CB|82;Eder Militao|CB|84;Nuno Valente|LB|81;Alex Telles|LB|82;Costinha|CDM|83;Maniche|CM|84;Fernando|CDM|81;Deco|CAM|90;Rabah Madjer|LW|86;Ricardo Quaresma|RW|84;Hulk|RW|85;James Rodriguez|CAM|86;Fernando Gomes|ST|87;Mario Jardel|ST|87;Lisandro Lopez|ST|83;Benni McCarthy|ST|81"}
+};
+
+/* ---- everyone in an all-time list, so they are not also generated somewhere else ---- */
+var AT_NAMES=null;
+function atKey(n){return String(n).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]/g,'');}
+function atRows(club){
+ var t=ALLTIME[club];if(!t)return null;
+ return t.p.split(';').map(function(s){var a=s.split('|');return {nm:a[0],pos:a[1],ovr:+a[2],age:a[3]?+a[3]:0};})
+  .filter(function(r){return r.ovr>0;});   /* a 0 rating marks a placeholder: that player is listed at another club */
+}
+function atNames(){
+ if(AT_NAMES)return AT_NAMES;
+ AT_NAMES={};Object.keys(ALLTIME).forEach(function(c){atRows(c).forEach(function(r){AT_NAMES[atKey(r.nm)]=c;});});
+ return AT_NAMES;
+}
+function atOn(){return !!(typeof G!=='undefined'&&G&&G.set&&G.set.allTime);}
+/* peak age 25-29 from the name, so every world gives a legend the same age */
+function atAge(r){return r.age||25+hash('at|'+r.nm)%5;}
+/* STARS row for a legend: at his peak, potential = rating (younger current stars keep a little room) */
+function atStarRow(r){
+ var age=atAge(r),pot=age<=23?Math.min(97,r.ovr+3):age<=25?Math.min(97,r.ovr+1):r.ovr;
+ return [r.nm,age,r.pos,r.ovr,pot,''].join(',');
+}
+
+/* ---- squads: swap a club's real squad for its all-time one while genSquad builds it ---- */
+(function(){
+ var gs=genSquad;
+ genSquad=function(c,l){
+  if(!atOn())return gs(c,l);
+  var raw=c.raw,old=STARS[raw],had=Object.prototype.hasOwnProperty.call(STARS,raw),rows=atRows(raw);
+  if(rows){
+   STARS[raw]=rows.map(atStarRow).join(';');c.at=1;
+   if(ALLTIME[raw].fm&&FORM[ALLTIME[raw].fm])c.fm=ALLTIME[raw].fm;
+  }else if(old){   /* other clubs: drop anyone who is a legend at an all-time club */
+   var nm=atNames();
+   STARS[raw]=old.split(';').filter(function(s){return s&&!nm[atKey(s.split(',')[0])];}).join(';');
+  }
+  try{gs(c,l);}
+  finally{if(had)STARS[raw]=old;else delete STARS[raw];}
+ };
+})();
+/* free agents: real free agents and legend regens who are already at an all-time club are left out */
+(function(){
+ var ml=mkLegendRegen;
+ mkLegendRegen=function(l,lg){
+  if(atOn()&&atNames()[atKey(l[0])]){ri(16,18);R();R();return null;}   /* same draws as a real one */
+  return ml(l,lg);
+ };
+})();
+/* real free agents who are in an all-time list stay out of the free-agent pool */
+(function(){
+ var ng=newGame;
+ newGame=function(set){
+  if(!(set&&set.allTime)||typeof FA_STARS==='undefined')return ng.apply(this,arguments);
+  var old=FA_STARS,nm=atNames();
+  FA_STARS=old.filter(function(r){return !nm[atKey(r.split(',')[0])];});
+  try{return ng.apply(this,arguments);}finally{FA_STARS=old;}
+ };
+})();
