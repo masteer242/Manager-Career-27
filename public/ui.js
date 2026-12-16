@@ -150,8 +150,7 @@ SCR.inbox=function(){
   var s='<div class="msg '+(m.type==='decision'&&!m.done?'dec':'')+(m.done?' done':'')+'"><div class="row"><b>'+esc(m.title)+'</b><span class="mut sm">'+dateOf(m.w,m.y)+'</span></div><div class="sm" style="margin:4px 0">'+esc(m.body)+'</div>';
   if(m.type==='decision'&&!m.done)s+=m.opts.map(function(o,i){return '<button class="opt" data-a="dec" data-m="'+m.id+'" data-i="'+i+'">'+esc(o.t)+'<small>'+esc(o.d)+'</small></button>';}).join('');
   else if(m.type==='decision')s+='<div class="sm a">→ '+esc(m.opts[m.choice].t)+(m.out?' · '+esc(m.out):'')+'</div>';
-  if(m.type==='bid'&&!m.done)s+='<div class="row" style="margin-top:6px"><button class="btn p sm" data-a="bid" data-m="'+m.id+'" data-v="accept">Accept '+fmtM(m.data.fee)+'</button><button class="btn sm" data-a="bid" data-m="'+m.id+'" data-v="counter">Ask for +20%</button><button class="btn d sm" data-a="bid" data-m="'+m.id+'" data-v="reject">Reject</button><button class="btn sm" data-a="pl" data-id="'+m.data.pid+'">View player</button></div>';
-  else if(m.type==='bid')s+='<div class="sm mut">'+esc(m.choice||'')+'</div>';
+  if(m.type==='bid'||m.type==='obid')s+=bidMsgHtml(m,true);   /* bids.js */
   if(m.type==='scout'&&m.data&&G.players[m.data.pid])s+='<button class="btn sm" data-a="pl" data-id="'+m.data.pid+'">View report</button>';
   return s+'</div>';}).join('');
  return h;
