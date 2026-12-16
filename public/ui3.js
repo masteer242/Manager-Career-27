@@ -17,13 +17,26 @@ function lvField(){
  return s;
 }
 function lvHead(hc,ac,comp){
- return '<div class="mdbar" id="mdbar"></div><div class="c mut sm" id="lvcomp">'+esc(comp)+'</div><div class="row" style="justify-content:center;gap:20px;margin:6px 0">'+crest(hc,44)+'<div class="score"><span id="sh">0</span> - <span id="sa">0</span></div>'+crest(ac,44)+'</div><div class="row" style="justify-content:center"><b>'+esc(hc.nm)+'</b><span class="mut">·</span><b>'+esc(ac.nm)+'</b></div><div class="c" style="margin:6px 0"><span class="pill" id="clk">0\'</span></div>'+
- '<div class="lvp"><div class="lvgo" id="lvgo"></div><svg id="lvs" viewBox="-2 -2 109 72" xmlns="http://www.w3.org/2000/svg">'+lvField()+'<g id="lvd"></g><circle id="lvb" r="1.15" cx="52.5" cy="34" fill="#fff" stroke="#111" stroke-width=".25"/></svg><div class="lvbn" id="lvbn"></div></div><div id="lvc" class="c" style="margin:8px 0"></div><div class="tl" id="tl"></div>';
+ var hh=lvHue(hc),ah=lvHue(ac),acol=Math.abs(hh-ah)<28||Math.abs(hh-ah)>332?'#e9edf2':ac.cr;
+ return '<div class="mdbar" id="mdbar"></div><div class="c mut sm" id="lvcomp">'+esc(comp)+'</div>'+
+ '<div class="lvsb" style="--hc:'+hc.cr+';--ac:'+acol+'"><div class="lvt h">'+crest(hc,46)+'<div><b>'+esc(hc.nm)+'</b><div class="lvsc" id="lvsh"></div></div></div>'+
+ '<div class="lvmid"><div class="score"><span id="sh">0</span><i>-</i><span id="sa">0</span></div><span class="pill" id="clk">0\'</span></div>'+
+ '<div class="lvt a"><div><b>'+esc(ac.nm)+'</b><div class="lvsc" id="lvsa"></div></div>'+crest(ac,46)+'</div></div>'+
+ '<div class="lvmom" title="Momentum"><i id="lvmo"></i></div>'+
+ '<div class="lvp"><div class="lvgo" id="lvgo"></div><svg id="lvs" viewBox="-2 -2 109 72" xmlns="http://www.w3.org/2000/svg">'+lvField()+'<g id="lvd"></g><circle id="lvb" r="1.15" cx="52.5" cy="34" fill="#fff" stroke="#111" stroke-width=".25"/></svg><div class="lvbn" id="lvbn"></div></div><div id="lvc" class="c" style="margin:8px 0"></div>'+
+ '<div class="lvlow"><div><div class="lvh">Commentary</div><div class="tl" id="tl"></div></div><div><div class="lvh">Match stats</div><div id="lvst">'+(typeof spStatsHtml==='function'?spStatsHtml({ev:[]},0,50):'')+'</div></div></div>';
+}
+/* live stats, scorers under each team and the momentum bar */
+function lvStatsNow(mi){
+ var st=$('#lvst');if(st&&typeof spStatsHtml==='function'){var pc=LV.pc||{h:0,a:0},t=pc.h+pc.a,base=LV.res.pos!=null?LV.res.pos:50,ph=t>4?Math.round(base*.5+(pc.h/t*100)*.5):base;st.innerHTML=spStatsHtml(LV.res,mi,ph);}
+ ['h','a'].forEach(function(k){var el=$(k==='h'?'#lvsh':'#lvsa');if(!el)return;var cid=k==='h'?LV.hc.id:LV.ac.id;
+  el.innerHTML=LV.res.ev.filter(function(e){return e.t==='G'&&e.k===k&&e.m<=mi;}).map(function(e){return esc(spLast(lvP(e.p).nm||e.pn))+' '+e.m+'\''+(e.how==='pen'?' (P)':e.how==='fk'?' (FK)':'');}).concat(LV.res.ev.filter(function(e){return e.t==='R'&&e.c===cid&&e.m<=mi;}).map(function(e){return '🟥 '+esc(spLast(e.pn));})).join(' · ');});
+ var mo=$('#lvmo');if(mo){var v=Math.round(50+LV.mom*45);mo.style.left=Math.min(v,50)+'%';mo.style.width=Math.abs(v-50)+'%';mo.style.background=v>=50?LV.col.h:LV.col.a;}
 }
 function lvStart(cfg){
  if(LV&&LV.timer){clearInterval(LV.timer);LV.timer=null;}
  var hc=cfg.hc,ac=cfg.ac,hh=lvHue(hc),ah=lvHue(ac);
- LV={cfg:cfg,hc:hc,ac:ac,A:cfg.A,res:cfg.A,nm:cfg.nm||null,sc:{h:0,a:0},hf:0,goT:0,htT:0,m:0,ph:0,ei:0,mom:0,poss:'h',hold:0,passAcc:0,dots:{},ball:{x:.5,y:.5,tx:.5,ty:.5},hl:{},
+ LV={cfg:cfg,hc:hc,ac:ac,A:cfg.A,res:cfg.A,nm:cfg.nm||null,sc:{h:0,a:0},pc:{h:0,a:0},spre:{},hf:0,goT:0,htT:0,m:0,ph:0,ei:0,mom:0,poss:'h',hold:0,passAcc:0,dots:{},ball:{x:.5,y:.5,tx:.5,ty:.5},hl:{},
   col:{h:hc.cr,a:Math.abs(hh-ah)<28||Math.abs(hh-ah)>332?'#e9edf2':ac.cr},last:-1,hs:null,t:0};
  LV.us=hc.id===G.user?'h':ac.id===G.user?'a':null;
  lvControls();
@@ -112,23 +125,35 @@ function lvMinute(mi){
  LV.mom=LV.mom*.78+bias*.5+(Math.random()-.5)*.55;
  if(nextG)LV.mom=LV.mom*.4+(nextG.k==='h'?.8:-.8);
  LV.mom=Math.max(-1,Math.min(1,LV.mom));
- LV.poss=Math.random()<.5+.38*LV.mom?'h':'a';
+ var pb_=res.pos!=null?(res.pos-50)/100:0;
+ LV.poss=Math.random()<.5+pb_*.9+.3*LV.mom?'h':'a';LV.pc[LV.poss]++;
  LV.ball.tx=.5+.34*LV.mom;
  /* events */
  while(LV.ei<evs.length&&evs[LV.ei].m<=mi&&evs[LV.ei].m<=hi){
+  var e0=evs[LV.ei];
+  /* build-up before a penalty or a free kick: banner and the ball on the spot, then the kick next time round */
+  if(!LV.skipping&&(e0.pen||e0.fk||e0.how==='pen'||e0.how==='fk')&&!LV.spre[LV.ei]){
+   LV.spre[LV.ei]=1;var att=e0.k==='h',tk=spLast(lvP(e0.p).nm||e0.pn);
+   if(e0.pen||e0.how==='pen'){LV.ball.tx=att?.895:.105;LV.ball.ty=.5;LV.mom=att?1:-1;lvBanner('🎯 PENALTY! '+tk+' steps up',e0.c===G.user);LV.hold=34;}
+   else{LV.ball.tx=att?.77:.23;LV.ball.ty=.32+Math.random()*.36;LV.mom=att?.8:-.8;lvBanner('🌀 Free kick in range · '+tk+' stands over it',e0.c===G.user);LV.hold=26;}
+   LV.keep=1;break;
+  }
   var e=evs[LV.ei++];LV.cfg.addEv(e);if(e.t==='Y'&&e.c===G.user)LV.yc=(LV.yc||0)+1;
   if(e.t==='G'){LV.sc[e.k]++;LV.mom=e.k==='h'?1:-1;LV.ball.tx=e.k==='h'?1:0;LV.ball.ty=.5;LV.ball.x=LV.ball.tx;if(!LV.skipping){LV.hold=72;lvGoal(e);}}
+  else if(e.t==='X'&&!LV.skipping&&(e.big||e.pen||e.fk||e.o==='pst')){
+   LV.ball.tx=e.k==='h'?(e.o==='w'?1.01:.985):(e.o==='w'?-.01:.015);LV.ball.ty=e.o==='w'?(Math.random()<.5?.38:.62):.5;
+   lvBanner((e.pen?(e.o==='sv'?'🧤 SAVED! ':'❌ MISSED! '):e.o==='pst'?'🥅 Off the woodwork! ':e.o==='sv'?'🧤 Great save! ':'😱 Big chance missed! ')+spLast(lvP(e.p).nm||e.pn),e.c===G.user);LV.hold=e.pen?30:14;}
   else if(e.t==='R'){LV.hold=LV.skipping?0:24;lvBanner('🟥 '+e.pn+' sent off',e.c===G.user);}
   else if(e.t==='I'&&e.c===G.user)lvBanner('🩹 '+e.pn+' injured',true);
  }
  LV.pm=mi;
- lvSync(mi);lvPass(mi);
+ lvSync(mi);if(!LV.hold)lvPass(mi);lvStatsNow(mi);
 }
 /* big GOAL! splash, then the new score */
 function lvGoal(e){
  var o=$('#lvgo');if(!o)return;
  var mine=e.c===G.user,col=LV.col[e.k];
- o.innerHTML='<div class="g1" style="--gc:'+col+'">GOALLL!</div><div class="g2"><div class="gs"><span>'+esc(LV.hc.nm)+'</span><b>'+LV.sc.h+' - '+LV.sc.a+'</b><span>'+esc(LV.ac.nm)+'</span></div><small>⚽ '+esc(e.pn)+' '+e.m+"'"+(e.asn?' · assist '+esc(e.asn):'')+'</small></div>';
+ o.innerHTML='<div class="g1" style="--gc:'+col+'">GOALLL!</div><div class="g2"><div class="gs"><span>'+esc(LV.hc.nm)+'</span><b>'+LV.sc.h+' - '+LV.sc.a+'</b><span>'+esc(LV.ac.nm)+'</span></div><small>⚽ '+esc(e.pn)+' '+e.m+"'"+(e.how==='pen'?' · penalty':e.how==='fk'?' · free kick':e.how==='hdr'?' · header':e.how==='long'?' · long range':'')+(e.asn?' · assist '+esc(e.asn):'')+'</small></div>';
  o.className='lvgo on'+(mine?' me':'');LV.goT=72;
 }
 function lvBanner(t,mine){var b=$('#lvbn');if(!b)return;b.textContent=t;b.className='lvbn on'+(mine?' me':'');clearTimeout(LV.bt);LV.bt=setTimeout(function(){var q=$('#lvbn');if(q)q.className='lvbn';},1500);}
@@ -144,7 +169,7 @@ function lvFrame(){
  lvFeed();
  var run=(LV.ph===0||LV.ph===2)&&!LV.pause;
  if(run)LV.hf++;
- if(run&&LV.hold>0){LV.hold--;if(LV.hold===0){LV.mom=0;LV.ball.tx=.5;LV.ball.ty=.5;}}
+ if(run&&LV.hold>0){LV.hold--;if(LV.hold===0){if(LV.keep)LV.keep=0;else{LV.mom=0;LV.ball.tx=.5;LV.ball.ty=.5;}}}
  else if(run){
   var prev=Math.floor(LV.m),cap=lvCap();LV.m=Math.min(LV.m+lvRate(),cap);
   for(var mi=prev+1;mi<=Math.floor(LV.m);mi++){
@@ -190,6 +215,7 @@ function lvReplace(res){
  var pm=LV.pm||0;LV.res=res;if(res.nm)LV.nm=res.nm;
  LV.ei=0;LV.sc={h:0,a:0};
  while(LV.ei<res.ev.length&&res.ev[LV.ei].m<=pm){if(res.ev[LV.ei].t==='G')LV.sc[res.ev[LV.ei].k]++;LV.ei++;}
+ LV.spre={};lvStatsNow(pm);
 }
 /* ---- changes during the match: at half time, or any time after pausing ---- */
 function lvNowM(){return LV.ph===1?45:(LV.pm||0);}

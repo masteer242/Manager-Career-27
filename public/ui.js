@@ -219,6 +219,7 @@ SCR.tactics=function(){
   '<div class="mut sm" style="margin:4px 0 8px">Comfort grows every match you play with the same shape and instructions (faster with Tactical cohesion training) and fades slowly for ones you stop using. Similar formations share some comfort. Low comfort costs up to 3-4 points on every line; full comfort adds about 2.</div>'+
   '<div class="grid g2">'+TAC_OPTS.map(function(q){var k=q[0],cur=T[k],o=q[2].filter(function(x){return x[0]===cur;})[0];
    return '<div><div class="sm"><b>'+q[1]+'</b></div><div class="seg" style="margin:4px 0">'+q[2].map(function(x){var f=(c.tf&&c.tf[k+':'+x[0]]!=null)?c.tf[k+':'+x[0]]:tfDefault(k,x[0]);return '<button data-a="tac" data-k="'+k+'" data-v="'+x[0]+'" class="'+(cur===x[0]?'on':'')+'" title="Comfort '+Math.round(f)+'%">'+x[1]+'</button>';}).join('')+'</div><div class="mut sm">'+o[2]+'</div></div>';}).join('')+'</div></div>';
+ if(typeof spCardHtml==='function')h+=spCardHtml(c,xi);
  var inx2={};xi.forEach(function(i){if(i)inx2[i]=1;});var bn2={};lineupFor(c,true).bench.forEach(function(i){bn2[i]=1;});
  h+='<div class="card" style="padding:6px;margin-top:10px"><div class="sm" style="padding:4px 6px"><b>Full squad</b></div><table><tr><th>Pos</th><th>Name</th><th>OVR</th><th>Fit</th><th>Form</th><th>Chem</th><th></th></tr>'+squad(c).sort(function(a,b){return b.ovr-a.ovr;}).map(function(p){return '<tr class="cl" data-a="pl" data-id="'+p.id+'"><td>'+pb(p.pos)+'</td><td>'+esc(p.nm)+'</td><td>'+ob(p.ovr)+'</td><td>'+bar(p.fit)+'</td><td>'+(p.form>=3?'<span class="g">▲</span>':p.form<=-3?'<span class="b">▼</span>':'●')+'</td><td>'+bar(p.chem)+'</td><td class="sm">'+(inx2[p.id]?'<span class="a">Starting</span>':bn2[p.id]?'<span class="mut">Bench</span>':p.inj?'<span class="b">Injured</span>':p.ban?'<span class="w">Banned</span>':p.fit<35?'Exhausted':'')+'</td></tr>';}).join('')+'</table></div>';
  return h;
@@ -392,12 +393,14 @@ function showMatch(){
   var mine=res.h===G.user?res.sh:res.sa,rows=mine.map(function(id){return {id:id,r:res.rat[id],mn:res.mins[id]};}).sort(function(a,b){return b.r-a.r;});
   var wl=res.gh===res.ga?(u.pens&&u.w?(u.w===G.user?'You win on penalties':'You lose on penalties'):'Draw'):((res.gh>res.ga)===(res.h===G.user)?'<span class="g">Victory</span>':'<span class="b">Defeat</span>');
   var mo=res.motm?P(res.motm):null;
-  $('#after').innerHTML='<h3 class="c" style="margin-top:12px">'+wl+'</h3>'+(u.agg?'<div class="c"><b>'+esc(u.agg)+'</b></div>':'')+(mo?'<div class="c sm">Man of the match: <b>'+esc(mo.nm)+'</b> ('+res.rat[res.motm].toFixed(1)+')</div>':'')+'<table style="margin-top:8px"><tr><th>Player</th><th>Mins</th><th>Rating</th></tr>'+rows.map(function(r){var p=P(r.id);return '<tr><td>'+pb(p.pos)+' '+esc(p.nm)+(p.inj&&p.injNew?' <span class="b">🩹</span>':'')+'</td><td>'+r.mn+'\'</td><td>'+ob(r.r*10,r.r.toFixed(1)).replace(/o\d/,r.r>=8?'o8':r.r>=7?'o7':r.r>=6?'o6':'o5')+'</td></tr>';}).join('')+'</table><div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn p" data-a="mnext">'+(UI.mq.length?'Next match ▶':'Continue ▶')+'</button></div>';
+  var lst=$('#lvst');if(lst&&typeof spStatsHtml==='function')lst.innerHTML=spStatsHtml(res,99);
+  $('#after').innerHTML=(typeof spShootoutHtml==='function'?spShootoutHtml(res,hc,ac):'')+'<h3 class="c" style="margin-top:12px">'+wl+'</h3>'+(u.agg?'<div class="c"><b>'+esc(u.agg)+'</b></div>':'')+(mo?'<div class="c sm">Man of the match: <b>'+esc(mo.nm)+'</b> ('+res.rat[res.motm].toFixed(1)+')</div>':'')+'<table style="margin-top:8px"><tr><th>Player</th><th>Mins</th><th>Rating</th></tr>'+rows.map(function(r){var p=P(r.id);return '<tr><td>'+pb(p.pos)+' '+esc(p.nm)+(p.inj&&p.injNew?' <span class="b">🩹</span>':'')+'</td><td>'+r.mn+'\'</td><td>'+ob(r.r*10,r.r.toFixed(1)).replace(/o\d/,r.r>=8?'o8':r.r>=7?'o7':r.r>=6?'o6':'o5')+'</td></tr>';}).join('')+'</table>'+(!lst&&typeof spStatsHtml==='function'?'<h3 style="margin-top:10px">Match stats</h3>'+spStatsHtml(res,99):'')+'<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn p" data-a="mnext">'+(UI.mq.length?'Next match ▶':'Continue ▶')+'</button></div>';
  }
  function addEv(e){
-  var ic={G:'⚽',Y:'🟨',R:'🟥',I:'🩹',S:'🔁'}[e.t],mine=e.c===G.user;
+  var ic=spIcon(e),mine=e.c===G.user;
   if(e.t==='G'){if(e.k==='h')gh++;else ga++;$('#sh').textContent=gh;$('#sa').textContent=ga;}
-  tl.insertAdjacentHTML('afterbegin','<div class="ev"><b>'+e.m+'\'</b><span>'+ic+' <span class="'+(mine?'a':'')+'">'+esc(e.txt)+'</span> <span class="mut sm">'+esc(C(e.c).nm)+'</span></div>');
+  if(!spShow(e))return;
+  tl.insertAdjacentHTML('afterbegin','<div class="ev ev'+e.t+(e.how?' ev'+e.how:'')+'"><b>'+e.m+'\'</b><span>'+ic+' <span class="'+(mine?'a':'')+'">'+esc(spEvTxt(e))+'</span> <span class="mut sm">'+esc(C(e.c).nm)+'</span></div>');
  }
  if(fast){end();UI.skip=null;return;}
  if(res.S&&$('#lvs')){UI.skip=end;lvStart({hc:hc,ac:ac,A:res,L:null,addEv:function(e){addEv(e);i++;},end:end});return;}

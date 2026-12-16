@@ -165,13 +165,13 @@ MP.snap=function(c,isUser){
  lu.xi.concat(lu.bench).forEach(function(i){if(i)ids[i]=1;});
  var pl=Object.keys(ids).map(function(id){var p=P(id);return {id:id,nm:p.nm,age:p.age,pos:p.pos,ovr:Math.round(p.ovr*10)/10,pot:p.pot,fit:p.fit,form:p.form||0,chem:p.chem,mor:p.mor,ip:p.ip,yc:p.yc||0,o:p.o,real:p.real};});
  var st=c.st||{};
- return {club:c.id,fm:lu.fm,ment:lu.ment||'bal',roles:lu.roles||[],tac:tacOf(lu),cfm:famOf(c,lu.fm),ctac:tacFam(c,lu.tac),xi:lu.xi,bench:lu.bench,tc:c.tc,tr:c.tr||{att:0,mid:0,def:0},physio:st.physio||0,rep:c.rep,players:pl};
+ return {club:c.id,fm:lu.fm,ment:lu.ment||'bal',roles:lu.roles||[],tac:tacOf(lu),sp:lu.sp||{},cfm:famOf(c,lu.fm),ctac:tacFam(c,lu.tac),xi:lu.xi,bench:lu.bench,tc:c.tc,tr:c.tr||{att:0,mid:0,def:0},physio:st.physio||0,rep:c.rep,players:pl};
 };
 MP.ghost=function(snap,uid){
  var pre='U'+uid+'~',gid='GH'+uid;
  snap.players.forEach(function(p){G.players[pre+p.id]=Object.assign({},p,{id:pre+p.id,club:gid,inj:0,ban:0,loan:null,val:1,wage:1,fl:'',con:3,loy:50,amb:50,dev:1,pp:0.6,s:{a:0,g:0,as:0,r:0,m:0},rh:[],lastR:6});});
  var c={id:gid,nm:'Ghost',lg:'ENG1',rep:snap.rep,sq:snap.players.map(function(p){return pre+p.id;}),fm:snap.fm,tc:snap.tc,tr:snap.tr,st:{physio:snap.physio,coach:3,legends:[],scouts:[]},form:[],cmfFm:snap.cfm!=null?snap.cfm:75,cmfTac:snap.ctac!=null?snap.ctac:75};
- G.fx=G.fx||{};G.fx[gid]={xi:snap.xi.map(function(i){return i?pre+i:null;}),bench:snap.bench.map(function(i){return pre+i;}),fm:snap.fm,ment:snap.ment,roles:snap.roles||[],tac:snap.tac||null};
+ G.fx=G.fx||{};G.fx[gid]={xi:snap.xi.map(function(i){return i?pre+i:null;}),bench:snap.bench.map(function(i){return pre+i;}),fm:snap.fm,ment:snap.ment,roles:snap.roles||[],tac:snap.tac||null,sp:(function(o){var r={};Object.keys(o||{}).forEach(function(k){if(o[k])r[k]=pre+o[k];});return r;})(snap.sp)};
  return c;
 };
 MP.compute=function(hSnap,hUid,aSnap,aUid,key){
@@ -180,12 +180,14 @@ MP.compute=function(hSnap,hUid,aSnap,aUid,key){
  var res=withSeed(G.mp.seed+'|h2h|'+key,function(){return playMatch(hc,ac,{ghost:1});});
  var d={};
  [[hc,hUid],[ac,aUid]].forEach(function(z){z[0].sq.forEach(function(id){var p=G.players[id];if(p&&(p.inj||p.ban||(p.yc||0)>y0[id]))d[id]={inj:p.inj||0,injN:p.injN||'',ban:p.ban||0,yc:(p.yc||0)-y0[id]};});});
+ /* a drawn head-to-head: the shoot-out is taken here too, so both worlds see the same kicks (setpieces.js) */
+ if(res.gh===res.ga&&typeof spShootout==='function'){var so=withSeed(G.mp.seed+'|so|'+key,function(){return spShootout(res,null);});if(so){res.so=so;res.pk=so.w;}}
  var S0=res.S;delete res.S;res.h=hSnap.club;res.a=aSnap.club;
  res.ev.forEach(function(e){e.c=e.c===hc.id?hSnap.club:aSnap.club;});
  /* what a live viewer needs to draw the match on the pitch (match day, matchday.js) */
  if(typeof mdSlim==='function')res.lv=mdSlim(Object.assign({},res,{S:S0}),true);
  res.d=d;
- if(res.gh===res.ga){var pw=1/(1+Math.exp(-((hSnap.rep||50)-(aSnap.rep||50))/6));res.pk=withSeed(G.mp.seed+'|pk|'+key,function(){return R()<pw;})?'h':'a';}
+ if(res.gh===res.ga&&!res.pk){var pw=1/(1+Math.exp(-((hSnap.rep||50)-(aSnap.rep||50))/6));res.pk=withSeed(G.mp.seed+'|pk|'+key,function(){return R()<pw;})?'h':'a';}
  [hc,ac].forEach(function(c){c.sq.forEach(function(id){delete G.players[id];});delete G.fx[c.id];});
  return res;
 };

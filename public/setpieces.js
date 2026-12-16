@@ -1,0 +1,180 @@
+'use strict';
+/* ================= SET PIECES: penalties, free kicks, corners, shots, match stats and shoot-outs =================
+   Everything that changes a result draws from R(), the same number of times whatever the club or viewer,
+   so online worlds stay identical. Set-piece takers are picked on the Tactics screen (G.lineup.sp);
+   computer clubs (and empty picks) use their best man for the job. */
+
+/* player attributes: p.o holds offsets from his overall (outfield PAC SHO PAS DRI DEF PHY, keepers DIV HAN KIC REF SPD POS) */
+function spAt(p,i){return (p&&p.ovr||60)+((p&&p.o&&p.o[i])||0);}
+var SP_KINDS=[['pen','Penalties','🎯'],['fk','Free kicks','🌀'],['cor','Corners','🚩']];
+function spSkill(p,kind){
+ if(!p)return 0;
+ if(p.pos==='GK')return kind==='gk'?(spAt(p,0)*.45+spAt(p,3)*.4+spAt(p,5)*.15):spAt(p,1)*.3;
+ if(kind==='pen')return spAt(p,1)*.65+p.ovr*.25+(p.form||0)*.4+(p.age>=27?2:0);
+ if(kind==='fk')return spAt(p,1)*.45+spAt(p,2)*.35+spAt(p,3)*.2;
+ if(kind==='cor')return spAt(p,2)*.7+spAt(p,3)*.3;
+ if(kind==='aer')return spAt(p,5)*.6+spAt(p,4)*.15+spAt(p,1)*.25;
+ return p.ovr;
+}
+/* the set-piece takers picked for a line-up (only the user's own and a friend's shared line-up carry any) */
+function spPicks(lu){return (lu&&lu.sp)||{};}
+/* who takes this one: the manager's pick if he is on the pitch, otherwise the best at it among those on */
+function spTaker(pl,lu,kind){
+ var want=spPicks(lu)[kind],out=pl.filter(function(x){return x.pos!=='GK'&&G.players[x.id]&&G.players[x.id].pos!=='GK';});
+ if(!out.length)out=pl.slice();
+ if(want){for(var i=0;i<out.length;i++)if(out[i].id===want)return out[i];}
+ var best=null,bs=-1;out.forEach(function(x){var s=spSkill(G.players[x.id],kind);if(s>bs){bs=s;best=x;}});
+ return best;
+}
+function spKeeper(pl){var g=pl.filter(function(x){return x.pos==='GK';})[0];return g||pl.slice().sort(function(a,b){return spSkill(G.players[b.id],'gk')-spSkill(G.players[a.id],'gk');})[0]||null;}
+function spLast(nm){return String(nm||'').split(' ').slice(-1)[0];}
+
+/* open-play scoring is trimmed by this much, because penalties and free kicks now add their own goals */
+var SP_OPEN=0.89;
+/* possession share for the home side (0-100): midfield strength plus style. No random draws. */
+function spPossession(hr,ar,hl,al){
+ function sty(lu){var t=tacOf(lu),m=lu&&lu.ment||'bal',v=0;
+  v+=t.pass==='short'?3:t.pass==='direct'?-3:0;v+=t.tempo==='slow'?2:t.tempo==='fast'?-1:0;v+=t.press==='high'?2:t.press==='low'?-3:0;
+  v+=m==='vdef'?-5:m==='def'?-2:m==='att'?2:m==='vatt'?3:0;return v;}
+ return Math.round(clamp(50+((hr.mid||70)-(ar.mid||70))*0.7+sty(hl)-sty(al),28,72));
+}
+
+/* the extra match events. ctx: {S, onAt, ev, from (first minute to play), FR (share of the match left), lam:{h,a} open-play
+   goal expectation, fac:{h,a} red-card factors, cnt:{h,a} goals so far (incl. this run's open-play goals), rt:{h,a} team ratings} */
+function spMatch(ctx){
+ var S=ctx.S,onAt=ctx.onAt,ev=ctx.ev,from=ctx.from,FR=ctx.FR;
+ ['h','a'].forEach(function(k){
+  var o=k==='h'?'a':'h',s=S[k],lu=s.lu,me=ctx.rt[k],op=ctx.rt[o];
+  var edge=Math.exp(((me.att||70)-(op.def||70))/50);
+  /* penalties: about 0.14 a team a game, more for sides who get into the box */
+  var np=Math.min(2,poisson(0.14*edge*FR*ctx.fac[k]));
+  for(var i=0;i<np;i++){
+   var m=ri(from,93),pl=onAt(s,m),gk=spKeeper(onAt(S[o],m)),tk=spTaker(pl,lu,'pen'),r=R(),w=R();
+   if(!tk)continue;
+   var p=G.players[tk.id],g=gk?G.players[gk.id]:null,ps=clamp(0.77+(spSkill(p,'pen')-(g?spSkill(g,'gk'):60))/170,0.58,0.92);
+   if(r<ps&&ctx.cnt[k]<9){ctx.cnt[k]++;ev.push({m:m,t:'G',c:s.c.id,k:k,p:p.id,pn:p.nm,as:null,asn:null,sub:!!tk.sub,how:'pen',xg:.76,txt:p.nm+' (penalty)'});}
+   else{var sv=w<0.62&&g;ev.push({m:m,t:'X',c:s.c.id,k:k,p:p.id,pn:p.nm,pen:1,o:sv?'sv':w<0.9?'w':'pst',gk:sv?g.id:null,xg:.76,
+    txt:sv?'Penalty saved! '+g.nm+' denies '+spLast(p.nm):w<0.9?p.nm+' misses the penalty':p.nm+' hits the post from the spot'});}
+  }
+  /* direct free kicks in shooting range */
+  var nf=poisson(1.0*FR*ctx.fac[k]*(0.8+0.2*edge));
+  for(var j=0;j<nf;j++){
+   var m2=ri(from,93),pl2=onAt(s,m2),gk2=spKeeper(onAt(S[o],m2)),tk2=spTaker(pl2,lu,'fk'),r2=R(),w2=R();
+   if(!tk2)continue;
+   var q=G.players[tk2.id],g2=gk2?G.players[gk2.id]:null,pg=clamp(0.035+(spSkill(q,'fk')-75)/360-(g2?(spSkill(g2,'gk')-75)/900:0),0.015,0.11);
+   if(r2<pg&&ctx.cnt[k]<9){ctx.cnt[k]++;ev.push({m:m2,t:'G',c:s.c.id,k:k,p:q.id,pn:q.nm,as:null,asn:null,sub:!!tk2.sub,how:'fk',xg:.07,txt:q.nm+' (free kick)'});}
+   else{var oc=w2<0.36?'sv':w2<0.7?'b':w2<0.97?'w':'pst';ev.push({m:m2,t:'X',c:s.c.id,k:k,p:q.id,pn:q.nm,fk:1,o:oc,gk:oc==='sv'&&g2?g2.id:null,xg:.07,
+    txt:oc==='sv'?spLast(q.nm)+'\'s free kick is tipped away by '+(g2?spLast(g2.nm):'the keeper'):oc==='b'?spLast(q.nm)+'\'s free kick hits the wall':oc==='w'?spLast(q.nm)+'\'s free kick flies just over':spLast(q.nm)+'\'s free kick crashes off the bar'});}
+  }
+  /* shots that did not go in: weak sides still get a few, strong ones a lot */
+  var ns=poisson((2.4+ctx.lam[k]*6.2)*FR*ctx.fac[k]);
+  for(var n=0;n<ns;n++){
+   var m3=ri(from,94),pl3=onAt(s,m3).filter(function(x){return x.pos!=='GK';}),big=R()<0.12,w3=R(),xr=R(),gk3=spKeeper(onAt(S[o],m3));
+   if(!pl3.length)continue;
+   var sh=pickWeighted(pl3,function(x){var pp=G.players[x.id];return (x.pos in GW?GW[x.pos]:0.05)+0.06*(pp?Math.exp((spAt(pp,1)-72)/14):1);});
+   var sp_=G.players[sh.id],oc3=w3<(big?0.42:0.3)?'sv':w3<0.74?'w':w3<0.97?'b':'pst',xg=big?0.22+xr*0.18:0.02+xr*0.06,g3=gk3?G.players[gk3.id]:null;
+   var e={m:m3,t:'X',c:s.c.id,k:k,p:sp_.id,pn:sp_.nm,o:oc3,xg:Math.round(xg*100)/100,gk:oc3==='sv'&&g3?g3.id:null};
+   if(big)e.big=1;
+   e.txt=oc3==='sv'?(big?'Big chance! ':'')+(g3?spLast(g3.nm)+' saves from '+spLast(sp_.nm):spLast(sp_.nm)+' forces a save'):oc3==='pst'?sp_.nm+' hits the woodwork!':oc3==='b'?spLast(sp_.nm)+'\'s shot is blocked':(big?'Big chance! '+sp_.nm+' fires wide':spLast(sp_.nm)+' shoots wide');
+   ev.push(e);
+  }
+  /* corners (stats only, they feed the headed goals in goalFor) */
+  var nc=poisson((2.2+ctx.lam[k]*2.6)*FR);
+  for(var z=0;z<nc;z++)ev.push({m:ri(from,94),t:'K',c:s.c.id,k:k});
+ });
+}
+
+/* a goal from open play gets a little story: header from a corner, long shot, or a normal finish. Returns {sc,as,how} or null to keep the old pick */
+function spGoalShape(s,pl,lu){
+ var r=R();
+ if(r<0.16){
+  var tk=spTaker(pl,lu,'cor'),cand=pl.filter(function(x){return x.pos!=='GK'&&(!tk||x.id!==tk.id);});
+  if(!cand.length)return null;
+  var sc=pickWeighted(cand,function(x){var p=G.players[x.id];return (x.pos==='CB'||x.pos==='ST'?1.6:x.pos==='CDM'?1:0.55)*Math.exp((spSkill(p,'aer')-70)/9);});
+  return {sc:sc,as:tk,how:'hdr'};
+ }
+ return r<0.27?{how:'long'}:null;
+}
+
+/* match stats from the events up to minute upTo (live view and full time) */
+function spStats(res,upTo){
+ var st={h:{g:0,sh:0,sot:0,xg:0,cor:0,y:0,r:0,big:0},a:{g:0,sh:0,sot:0,xg:0,cor:0,y:0,r:0,big:0}};
+ (res.ev||[]).forEach(function(e){
+  if(upTo!=null&&e.m>upTo)return;
+  var k=e.k||(e.c===res.h?'h':e.c===res.a?'a':null);if(!k||!st[k])return;var x=st[k];
+  if(e.t==='G'){x.g++;x.sh++;x.sot++;x.xg+=e.xg!=null?e.xg:0.3;if(e.big||e.how==='pen')x.big++;}
+  else if(e.t==='X'){x.sh++;if(e.o==='sv')x.sot++;x.xg+=e.xg||0.05;if(e.big||e.pen)x.big++;}
+  else if(e.t==='K')x.cor++;
+  else if(e.t==='Y')x.y++;
+  else if(e.t==='R')x.r++;
+ });
+ st.h.xg=Math.round(st.h.xg*10)/10;st.a.xg=Math.round(st.a.xg*10)/10;
+ return st;
+}
+function spStatsHtml(res,upTo,posH){
+ var st=spStats(res,upTo),ph=posH!=null?posH:(res.pos!=null?res.pos:50);
+ var row=function(lbl,h,a,fmt){var t=(+h)+(+a),wh=t?Math.round(h/t*100):50;return '<div class="strow"><b>'+(fmt?fmt(h):h)+'</b><div class="stmid"><div class="stl">'+lbl+'</div><div class="stbar"><i style="width:'+wh+'%"></i></div></div><b>'+(fmt?fmt(a):a)+'</b></div>';};
+ return '<div class="stbox">'+row('Possession %',ph,100-ph)+row('Shots',st.h.sh,st.a.sh)+row('On target',st.h.sot,st.a.sot)+row('Expected goals (xG)',st.h.xg,st.a.xg,function(v){return v.toFixed(1);})+row('Big chances',st.h.big,st.a.big)+row('Corners',st.h.cor,st.a.cor)+row('Cards',st.h.y+st.h.r,st.a.y+st.a.r)+'</div>';
+}
+/* timeline: which events are worth a line (all shots still count in the stats) */
+function spShow(e){return e.t==='G'||e.t==='Y'||e.t==='R'||e.t==='I'||e.t==='S'||(e.t==='X'&&(e.big||e.pen||e.fk||e.o==='pst'));}
+function spIcon(e){
+ if(e.t==='G')return e.how==='pen'?'⚽🎯':e.how==='fk'?'⚽🌀':'⚽';
+ if(e.t==='X')return e.pen?'❌🎯':e.fk?'🌀':e.o==='pst'?'🥅':e.o==='sv'?'🧤':'💨';
+ return {Y:'🟨',R:'🟥',I:'🩹',S:'🔁',K:'🚩'}[e.t]||'•';
+}
+function spEvTxt(e){return e.t==='G'&&e.how==='hdr'&&e.txt.indexOf('header')<0?e.txt+' · header':e.t==='G'&&e.how==='long'&&e.txt.indexOf('long range')<0?e.txt+' · from long range':e.txt;}
+
+/* ---- penalty shoot-outs ----
+   res: the drawn match (res.S gives who finished on the pitch). want: 'h'/'a' when the winner is already settled
+   (online ties involving a person use a shared seeded decision), so the kicks are drawn to fit it. */
+function spShootout(res,want){
+ function side(k){
+  var s=res.S&&res.S[k];if(!s)return null;
+  var on=s.on.filter(function(x){return x.to>=90&&G.players[x.id];});if(!on.length)on=s.on.filter(function(x){return G.players[x.id];});
+  var gk=spKeeper(on),pk=spPicks(s.lu).pen;
+  var takers=on.filter(function(x){return !gk||x.id!==gk.id;}).sort(function(a,b){return (b.id===pk?99:0)-(a.id===pk?99:0)||spSkill(G.players[b.id],'pen')-spSkill(G.players[a.id],'pen');});
+  if(gk)takers.push(gk);
+  return {tk:takers,gk:gk};
+ }
+ var H=side('h'),A=side('a');if(!H||!A||!H.tk.length||!A.tk.length)return null;
+ function run(){
+  var kicks=[],sc={h:0,a:0},n={h:0,a:0},i;
+  function kick(k){
+   var me=k==='h'?H:A,op=k==='h'?A:H,x=me.tk[n[k]%me.tk.length],p=G.players[x.id],g=op.gk?G.players[op.gk.id]:null;n[k]++;
+   var ps=clamp(0.75+(spSkill(p,'pen')-(g?spSkill(g,'gk'):60))/190-(n[k]>5?0.03:0),0.5,0.9),r=R(),ok=r<ps;
+   if(ok)sc[k]++;kicks.push({k:k,p:p.id,pn:p.nm,ok:ok?1:0,sv:!ok&&R()<0.65&&g?1:0});
+  }
+  var done=function(){return sc.h>sc.a+(5-Math.min(5,n.a))||sc.a>sc.h+(5-Math.min(5,n.h));};
+  for(i=0;i<5;i++){kick('h');if(done())break;kick('a');if(done())break;}
+  var sd=0;while(sc.h===sc.a&&sd<30){kick('h');kick('a');sd++;}
+  if(sc.h===sc.a){for(i=kicks.length-1;i>=0;i--)if(kicks[i].k==='h'&&!kicks[i].ok){kicks[i].ok=1;kicks[i].sv=0;sc.h++;break;}}
+  return {k:kicks,h:sc.h,a:sc.a,w:sc.h>sc.a?'h':'a'};
+ }
+ var out=run(),tries=0;
+ while(want&&out.w!==want&&tries<40){out=run();tries++;}
+ if(want&&out.w!==want){var t=out.h;out.h=out.a;out.a=t;out.w=want;out.k.forEach(function(q){q.ok=0;q.sv=0;});var need={h:out.h,a:out.a};out.k.forEach(function(q){if(need[q.k]>0){q.ok=1;need[q.k]--;}});}
+ return out;
+}
+function spShootoutHtml(res,hc,ac){
+ var so=res.so;if(!so)return '';
+ var row=function(k){var l=so.k.filter(function(q){return q.k===k;});return l.map(function(q,i){return '<span class="pk '+(q.ok?'ok':'no')+'" title="'+esc(q.pn)+(q.ok?' scores':q.sv?' saved':' misses')+'" style="animation-delay:'+((i*2+(k==='a'?1:0))*0.45)+'s">'+(q.ok?'●':'✕')+'</span>';}).join('');};
+ var list=so.k.map(function(q,i){return '<div class="ev" style="animation-delay:'+(i*0.45)+'s"><b>'+(q.k==='h'?esc(hc.nm):esc(ac.nm))+'</b><span>'+(q.ok?'⚽ '+esc(q.pn)+' scores':q.sv?'🧤 '+esc(q.pn)+'\'s penalty is saved':'❌ '+esc(q.pn)+' misses')+'</span></div>';}).join('');
+ return '<div class="card sobox"><h3 class="c">Penalty shoot-out · '+so.h+' - '+so.a+'</h3><div class="sorow"><span>'+esc(hc.nm)+'</span><div>'+row('h')+'</div></div><div class="sorow"><span>'+esc(ac.nm)+'</span><div>'+row('a')+'</div></div><div class="tl sotl">'+list+'</div></div>';
+}
+
+/* ---- tactics: set-piece takers ---- */
+function spCardHtml(c,xi){
+ var L=G.lineup,sp=L.sp||{},pl=xi.filter(Boolean).map(function(id){return {id:id,pos:P(id).pos};});
+ var opts=xi.filter(Boolean).map(function(id){return P(id);}).filter(function(p){return p.pos!=='GK';});
+ return '<div class="card" style="padding:10px;margin-top:10px"><div class="row wrap"><b>Set pieces</b><span class="spacer"></span><span class="mut sm">Auto picks your best man on the pitch</span></div>'+
+  '<div class="mut sm" style="margin:4px 0 8px">Penalties depend on shooting and composure, free kicks on shooting, passing and technique, corners on passing. Headers from corners go to your tallest, strongest players. If your pick is not on the pitch, the best man left takes it. Your penalty taker also goes first in a shoot-out.</div>'+
+  '<div class="grid g3">'+SP_KINDS.map(function(q){var k=q[0],cur=sp[k]||'',au=spTaker(pl,{},k),ap=au?P(au.id):null;
+   return '<div><div class="sm"><b>'+q[2]+' '+q[1]+'</b></div><select data-c="sptk" data-k="'+k+'" style="width:100%;margin-top:4px"><option value="">Auto'+(ap?' ('+esc(ap.nm)+', '+Math.round(spSkill(ap,k))+')':'')+'</option>'+
+    opts.slice().sort(function(a,b){return spSkill(b,k)-spSkill(a,k);}).map(function(p){return '<option value="'+p.id+'" '+(cur===p.id?'selected':'')+'>'+esc(p.nm)+' · '+Math.round(spSkill(p,k))+'</option>';}).join('')+'</select>'+
+    (cur&&xi.indexOf(cur)<0?'<div class="w sm">Not in your XI: auto takes over</div>':'')+'</div>';}).join('')+'</div></div>';
+}
+document.addEventListener('change',function(e){
+ var t=e.target;if(!t||!t.dataset||t.dataset.c!=='sptk'||!G||!G.lineup)return;
+ var L=G.lineup;L.sp=L.sp||{};if(t.value)L.sp[t.dataset.k]=t.value;else delete L.sp[t.dataset.k];render();
+});

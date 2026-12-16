@@ -29,7 +29,7 @@ function mdSlim(res){
  ['h','a'].forEach(function(k){var s=res.S[k];
   S[k]={on:s.on.map(function(x){var p=G.players[x.id];if(p)nm[x.id]=[p.nm,Math.round(p.ovr),p.pos];return {id:x.id,pos:x.pos,si:x.si,from:x.from,to:x.to};}),lu:{ment:(s.lu&&s.lu.ment)||'bal'}};});
  var r3=function(r){return r?{att:r.att,mid:r.mid,def:r.def}:null;};
- return {S:S,nm:nm,fh:res.fh,fa:res.fa,fm2:res.fm2,rh:r3(res.rh),ra:r3(res.ra)};
+ return {S:S,nm:nm,fh:res.fh,fa:res.fa,fm2:res.fm2,rh:r3(res.rh),ra:r3(res.ra),pos:res.pos};
 }
 /* a friend's players carry a "U<uid>~" prefix in shared results: drop it so names and ids line up */
 function mdStrip(o){return JSON.parse(JSON.stringify(o).replace(/"U[^~"]*~/g,'"'));}
@@ -42,7 +42,7 @@ function mdView(res){
 /* the match as far as minute upTo (only what can no longer change is sent) */
 function mdPack(res,upTo){
  var v=mdSlim(res);v.h=res.h;v.a=res.a;
- v.ev=res.ev.filter(function(e){return e.m<=upTo;}).map(function(e){return {m:e.m,t:e.t,c:e.c,k:e.k,p:e.p,pn:e.pn,asn:e.asn||null,txt:e.txt};});
+ v.ev=res.ev.filter(function(e){return e.m<=upTo;}).map(function(e){return {m:e.m,t:e.t,c:e.c,k:e.k,p:e.p,pn:e.pn,asn:e.asn||null,txt:e.txt,o:e.o,big:e.big,pen:e.pen,fk:e.fk,how:e.how,xg:e.xg,gk:e.gk};});
  if(upTo>=95){v.gh=res.gh;v.ga=res.ga;}
  return v;
 }
@@ -110,9 +110,10 @@ function mdNext(){
 function mdCompTxt(g){return LG[g.lid].n+' · Round '+g.r+' · '+koName(g.slot);}
 function mdAddEv(){
  return function(e){
-  var ic={G:'⚽',Y:'🟨',R:'🟥',I:'🩹',S:'🔁'}[e.t],mine=e.c===G.user,tl=$('#tl');
+  var ic=spIcon(e),mine=e.c===G.user,tl=$('#tl');
   if(e.t==='G'){var s=$(e.k==='h'?'#sh':'#sa');if(s)s.textContent=(+s.textContent)+1;}
-  if(tl)tl.insertAdjacentHTML('afterbegin','<div class="ev"><b>'+e.m+'\'</b><span>'+ic+' <span class="'+(mine?'a':'')+'">'+esc(e.txt)+'</span> <span class="mut sm">'+esc((C(e.c)||{nm:''}).nm)+'</span></div>');
+  if(!spShow(e))return;
+  if(tl)tl.insertAdjacentHTML('afterbegin','<div class="ev ev'+e.t+(e.how?' ev'+e.how:'')+'"><b>'+e.m+'\'</b><span>'+ic+' <span class="'+(mine?'a':'')+'">'+esc(spEvTxt(e))+'</span> <span class="mut sm">'+esc((C(e.c)||{nm:''}).nm)+'</span></div>');
  };
 }
 function mdOpen(g,extra){
