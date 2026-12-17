@@ -24,13 +24,18 @@ function lvHead(hc,ac,comp){
  '<div class="lvt a"><div><b>'+esc(ac.nm)+'</b><div class="lvsc" id="lvsa"></div></div>'+crest(ac,46)+'</div></div>'+
  '<div class="lvmom" title="Momentum"><i id="lvmo"></i></div>'+
  '<div class="lvp"><div class="lvgo" id="lvgo"></div><svg id="lvs" viewBox="-2 -2 109 72" xmlns="http://www.w3.org/2000/svg">'+lvField()+'<g id="lvd"></g><circle id="lvb" r="1.15" cx="52.5" cy="34" fill="#fff" stroke="#111" stroke-width=".25"/></svg><div class="lvbn" id="lvbn"></div></div><div id="lvc" class="c" style="margin:8px 0"></div>'+
- '<div class="lvlow"><div><div class="lvh">Commentary</div><div class="tl" id="tl"></div></div><div><div class="lvh">Match stats</div><div id="lvst">'+(typeof spStatsHtml==='function'?spStatsHtml({ev:[]},0,50):'')+'</div></div></div>';
+ '<div class="lvlow"><div><div class="lvh">Commentary</div><div class="tl" id="tl"></div></div><div><div class="lvtabs"><button class="on" data-a="lvtab" data-v="st">Match stats</button><button data-a="lvtab" data-v="rt">Player ratings</button></div><div id="lvst">'+(typeof spStatsHtml==='function'?spStatsHtml({ev:[]},0,50):'')+'</div><div id="lvrt" style="display:none"></div></div></div>';
 }
 /* live stats, scorers under each team and the momentum bar */
 function lvStatsNow(mi){
  var st=$('#lvst');if(st&&typeof spStatsHtml==='function'){var pc=LV.pc||{h:0,a:0},t=pc.h+pc.a,base=LV.res.pos!=null?LV.res.pos:50,ph=t>4?Math.round(base*.5+(pc.h/t*100)*.5):base;st.innerHTML=spStatsHtml(LV.res,mi,ph);}
  ['h','a'].forEach(function(k){var el=$(k==='h'?'#lvsh':'#lvsa');if(!el)return;var cid=k==='h'?LV.hc.id:LV.ac.id;
   el.innerHTML=LV.res.ev.filter(function(e){return e.t==='G'&&e.k===k&&e.m<=mi;}).map(function(e){return esc(spLast(lvP(e.p).nm||e.pn))+' '+e.m+'\''+(e.how==='pen'?' (P)':e.how==='fk'?' (FK)':'');}).concat(LV.res.ev.filter(function(e){return e.t==='R'&&e.c===cid&&e.m<=mi;}).map(function(e){return '🟥 '+esc(spLast(e.pn));})).join(' · ');});
+ /* live ratings: badge on every player on the pitch, and the ratings panel */
+ if(typeof liveRatings==='function'){var RT=liveRatings(LV.res,LV.ph===3?95:mi,lvP);LV.rt=RT;
+  Object.keys(LV.dots).forEach(function(id){var d=LV.dots[id],x=RT[id];if(!d.rb){var g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('transform','translate(1.6,-2.3)');g.innerHTML='<rect x="-1.75" y="-1.05" width="3.5" height="2.1" rx=".6"/><text text-anchor="middle" y=".62" font-size="1.55" font-weight="800"></text>';d.el.appendChild(g);d.rb=g;}
+   if(x){d.rb.setAttribute('class','lrd '+lrCls(x.r));d.rb.lastChild.textContent=x.r.toFixed(1);d.rb.style.display='';}else d.rb.style.display='none';});
+  var rp=$('#lvrt');if(rp&&rp.style.display!=='none')rp.innerHTML=lrPanelHtml(LV.res,RT,LV.hc,LV.ac,lvP);}
  var mo=$('#lvmo');if(mo){var v=Math.round(50+LV.mom*45);mo.style.left=Math.min(v,50)+'%';mo.style.width=Math.abs(v-50)+'%';mo.style.background=v>=50?LV.col.h:LV.col.a;}
 }
 function lvStart(cfg){
@@ -199,6 +204,7 @@ function lvFull(){
  lvStop();lvClock();
  if(LV.cfg.L)LV.res=liveFinish(LV.cfg.L);   /* injuries and cards are written to the players at the final whistle */
  var c=$('#lvc');if(c&&LV.cfg.L)c.innerHTML='';
+ try{lvStatsNow(95);}catch(e){}
  var f=LV.cfg.end;if(f)f(LV.res);
 }
 /* ---- watching a friend's match: it arrives bit by bit (feed), and the clock never runs past what has arrived ---- */
@@ -343,3 +349,7 @@ document.addEventListener('change',function(e){
  else if(c==='lvrole'){hs.roles[+t.dataset.i]=t.value;}
 });
 /* live league matches start from the kick-off button: see matchday.js (mdStart) */
+
+ACT.lvtab=function(d){var st=$('#lvst'),rt=$('#lvrt');if(!st||!rt)return;var r=d.v==='rt';st.style.display=r?'none':'';rt.style.display=r?'':'none';
+ document.querySelectorAll('[data-a=lvtab]').forEach(function(b){b.className=b.dataset.v===d.v?'on':'';});
+ if(r&&LV&&typeof liveRatings==='function')rt.innerHTML=lrPanelHtml(LV.res,liveRatings(LV.res,LV.ph===3?95:(LV.pm||0),lvP),LV.hc,LV.ac,lvP);};

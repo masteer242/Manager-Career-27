@@ -393,6 +393,7 @@ function showMatch(){
   var wl=res.gh===res.ga?(u.pens&&u.w?(u.w===G.user?'You win on penalties':'You lose on penalties'):'Draw'):((res.gh>res.ga)===(res.h===G.user)?'<span class="g">Victory</span>':'<span class="b">Defeat</span>');
   var mo=res.motm?P(res.motm):null;
   var lst=$('#lvst');if(lst&&typeof spStatsHtml==='function')lst.innerHTML=spStatsHtml(res,99);
+  if(lst&&typeof LV!=='undefined'&&LV&&LV.res===res){try{LV.ph=3;lvStatsNow(95);}catch(e){}}
   $('#after').innerHTML=(typeof spShootoutHtml==='function'?spShootoutHtml(res,hc,ac):'')+'<h3 class="c" style="margin-top:12px">'+wl+'</h3>'+(u.agg?'<div class="c"><b>'+esc(u.agg)+'</b></div>':'')+(mo?'<div class="c sm">Man of the match: <b>'+esc(mo.nm)+'</b> ('+res.rat[res.motm].toFixed(1)+')</div>':'')+'<table style="margin-top:8px"><tr><th>Player</th><th>Mins</th><th>Rating</th></tr>'+rows.map(function(r){var p=P(r.id);return '<tr><td>'+pb(p.pos)+' '+esc(p.nm)+(p.inj&&p.injNew?' <span class="b">🩹</span>':'')+'</td><td>'+r.mn+'\'</td><td>'+ob(r.r*10,r.r.toFixed(1)).replace(/o\d/,r.r>=8?'o8':r.r>=7?'o7':r.r>=6?'o6':'o5')+'</td></tr>';}).join('')+'</table>'+(!lst&&typeof spStatsHtml==='function'?'<h3 style="margin-top:10px">Match stats</h3>'+spStatsHtml(res,99):'')+'<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn p" data-a="mnext">'+(UI.mq.length?'Next match ▶':'Continue ▶')+'</button></div>';
  }
  function addEv(e){

@@ -331,3 +331,46 @@ function soLive(res,done){
  next();
 }
 document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-a=soshoot]');if(!b||!LV||!LV.so)return;ev.preventDefault();ev.stopPropagation();LV.so.pick(b.dataset.z);},true);
+
+/* ================= LIVE PLAYER RATINGS =================
+   Ratings during a match, worked out only from what has happened up to that minute, so nothing gives the
+   result away. Everyone starts at 6.0 and moves with goals, assists, shots, saves, cards, goals conceded and
+   how the game is going. At full time the match's real ratings take over (res.rat). Display only: no random draws. */
+var LR_DEF={GK:1,CB:1,LB:1,RB:1,CDM:.6};
+function lrNoise(id,salt){return ((hash(id+'|'+salt)%1000)/1000-.5);}
+function liveRatings(res,upTo,nmOf){
+ var out={},on={},gl={h:0,a:0},mins={};
+ if(!res||!res.S)return out;
+ if(upTo>=95&&res.rat)Object.keys(res.rat).forEach(function(id){out[id]={r:res.rat[id],k:null};});
+ ['h','a'].forEach(function(k){(res.S[k].on||[]).forEach(function(x){if(x.from>upTo)return;var end=Math.min(x.to,upTo);
+  var p=nmOf?nmOf(x.id):G.players[x.id],ov=p&&p.ovr||68,pl=Math.max(0,end-x.from)/90;
+  mins[x.id]=end-x.from;on[x.id]={k:k,pos:x.pos,from:x.from,to:x.to,off:x.to<=upTo&&x.to<90};
+  if(!out[x.id])out[x.id]={r:6.0+(ov-68)*0.012*Math.min(1,pl*2)+lrNoise(x.id,res.h+res.a)*0.5*pl,k:k};
+  out[x.id].k=k;out[x.id].pos=x.pos;out[x.id].off=on[x.id].off;out[x.id].sub=!!x.sub;out[x.id].m=Math.round(end-x.from);});});
+ if(upTo>=95&&res.rat)return out;
+ var add=function(id,v){if(out[id])out[id].r+=v;};
+ (res.ev||[]).forEach(function(e){
+  if(e.m>upTo)return;
+  if(e.t==='G'){gl[e.k]++;add(e.p,0.95);if(e.as)add(e.as,0.55);
+   var o=e.k==='h'?'a':'h';Object.keys(on).forEach(function(id){var x=on[id];if(x.k===o&&x.from<=e.m&&x.to>e.m&&LR_DEF[x.pos])add(id,-0.2*LR_DEF[x.pos]);});}
+  else if(e.t==='X'){if(e.pen)add(e.p,-0.45);else if(e.big&&e.o!=='sv')add(e.p,-0.12);else if(e.o==='sv'||e.o==='pst')add(e.p,0.06);
+   if(e.gk)add(e.gk,e.pen?0.7:e.big?0.25:0.1);}
+  else if(e.t==='Y')add(e.p,-0.25);
+  else if(e.t==='R')add(e.p,-1.3);
+ });
+ /* the game so far: winning sides drift up, a clean sheet builds for the back line */
+ Object.keys(on).forEach(function(id){var x=on[id],k=x.k,o=k==='h'?'a':'h',pl=Math.min(1,(mins[id]||0)/90),d=gl[k]-gl[o];
+  add(id,clamp(d,-2,2)*0.17*pl);
+  if(LR_DEF[x.pos]&&gl[o]===0)add(id,0.55*LR_DEF[x.pos]*Math.min(1,(Math.min(x.to,upTo)-x.from)/90));});
+ Object.keys(out).forEach(function(id){out[id].r=clamp(out[id].r,3.5,10);});
+ return out;
+}
+function lrCls(r){return r>=8?'r8':r>=7?'r7':r>=6.5?'r6':r>=6?'r5':'r4';}
+function lrBadge(r){return '<span class="lrb '+lrCls(r)+'">'+r.toFixed(1)+'</span>';}
+/* the panel next to the stats: both teams, best first, with the man of the match so far */
+function lrPanelHtml(res,R,hc,ac,nmOf){
+ var col=function(k,c){var l=Object.keys(R).filter(function(id){return R[id].k===k;}).sort(function(a,b){return R[b].r-R[a].r;});
+  return '<div><div class="lrt">'+esc(c.nm)+'</div>'+l.map(function(id){var p=nmOf(id),x=R[id];return '<div class="lrr'+(x.off?' off':'')+(c.id===G.user?' me':'')+'"><span class="pos p'+(x.pos||p.pos)+'">'+(x.pos||p.pos)+'</span><span class="lrn">'+esc(spLast(p.nm))+(x.sub?' <i title="Came on">↑</i>':'')+(x.off?' <i title="Off">↓</i>':'')+'</span>'+lrBadge(x.r)+'</div>';}).join('')+'</div>';};
+ var best=null,bs=0;Object.keys(R).forEach(function(id){if(R[id].r>bs&&(R[id].m||0)>=10){bs=R[id].r;best=id;}});
+ return (best?'<div class="lrbest">⭐ Best so far: <b>'+esc(nmOf(best).nm)+'</b> '+lrBadge(bs)+'</div>':'')+'<div class="lrgrid">'+col('h',hc)+col('a',ac)+'</div>';
+}
